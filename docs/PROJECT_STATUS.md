@@ -1,0 +1,50 @@
+# ECLIPSE OS — Project Status
+
+Last updated: 2026-12-09 · Phase: **0 — Research & Architecture (complete, pending owner review)**
+
+States: Not started · Under research · Designed · In development · Implemented · Tested · Validated · Blocked
+
+## Subsystems
+
+| Subsystem | State | Notes | Next milestone |
+|---|---|---|---|
+| Engineering assessment (Phase 0) | Tested | `docs/architecture/phase-0-assessment.md`; environment measured | Owner review |
+| Repository structure | Implemented | dirs + docs + scripts | First commit |
+| Foundation decision (Debian 2-track) | Designed | ADR-0001 | Ratify O-3 (32-bit scope) |
+| Desktop stack decision (KWin+QML) | Designed | ADR-0002 | Prototype QML panel after Phase 1 |
+| Intelligence runtime decision | Designed | ADR-0003 | Skeleton daemon Phase 3 |
+| Gateway decision | Designed | ADR-0004 | Unit skeleton + schema E3 |
+| Storage/update decision | Designed | ADR-0005 | Implement in Phase 1 |
+| Threat model | Designed | v0.1 | Expand at Phase 3 gate |
+| Test strategy | Designed | `docs/testing/test-strategy.md` | VM matrix setup |
+| Dev environment readiness | **Blocked** | VT-x firmware off; 24 GB free; no WSL/VM | User setup (see dev-environment.md) |
+| Host readiness checker | Implemented | `scripts/check-host.sh` | Run after setup |
+| Bootable amd64 image (Phase 1) | Not started | debos definition | E2: stock Debian minimal in VM |
+| Legacy 32-bit edition (Phase 5) | Under research | bookworm i386 frozen-stack policy | Phase 5 planning |
+| Desktop shell MVP (Phase 2) | Not started | blocked by Phase 1 gate | — |
+| Intelligence core (Phase 3) | Not started | — | — |
+| Execution gateway (Phase 3) | Not started | schema drafted in architecture doc | — |
+| Compatibility: Wine/Proton | Not started | Phase 5, secondary | — |
+| Compatibility: Waydroid | Not started | Phase 5, optional | — |
+| ECLIPSE Collective | Not started | extension points only; no implementation in v1 | — |
+
+## Open decisions
+
+| ID | Decision | Recommendation | Blocking? |
+|---|---|---|---|
+| O-1 | Cloud AI provider/budget | BYO key, provider-agnostic | Phase 3 only |
+| O-2 | Project license | GPL-3.0-or-later OS / Apache-2.0 SDK | Public distribution |
+| O-3 | 32-bit edition scope | Frozen bookworm i386, EOL ~2028 | Phase 5 scope |
+| O-4 | 2 GB test hardware | Real 2 GB machine or VM proxy | "Validated" claims |
+
+## Immediate actions
+
+1. Owner: run `docs/development-environment.md` steps 1–5 (VT-x, disk, WSL2, VM tooling).
+2. Eng: `scripts/check-host.sh` until all PASS.
+3. Eng: E2 — stock Debian 13 minimal image boots in VirtualBox at 2048 MB.
+4. Eng: E3 — hardened unit skeleton + hello-world D-Bus for intelligenced/gate.
+
+## Change log
+
+- 2026-12-09 — Phase 0 complete: assessment, 5 ADRs, architecture, dependency map,
+  risk register, threat model, test strategy, repo skeleton, host checker.

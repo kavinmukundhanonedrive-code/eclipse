@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eclipse.os/schemas/action-proposal-1.json",
+  "title": "ECLIPSE ActionProposal v1",
+  "description": "The only structured object an intelligence component may submit to eclipse-gate. Model-supplied risk hints are advisory; risk_class is assigned by the gateway.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "id", "action", "args", "intent"],
+  "properties": {
+    "version": { "const": 1 },
+    "id": { "type": "string", "format": "uuid" },
+    "action": {
+      "enum": [
+        "fs.read",
+        "fs.write",
+        "fs.delete",
+        "fs.move",
+        "app.install",
+        "app.remove",
+        "settings.set",
+        "service.restart",
+        "net.fetch",
+        "shell.exec"
+      ]
+    },
+    "args": {
+      "type": "object",
+      "description": "Validated per action type. Paths must be absolute; '~' expansion is done by the gate, not the model.",
+      "maxProperties": 16
+    },
+    "intent": {
+      "type": "string",
+      "maxLength": 500,
+      "description": "Human-readable rationale. Never executed, never trusted for classification."
+    },
+    "risk_hint": {
+      "enum": ["L0", "L1", "L2", "L3"],
+      "description": "Advisory only. Ignored for enforcement."
+    },
+    "expires_in_s": { "type": "integer", "minimum": 5, "maximum": 120, "default": 30 }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "action": { "const": "fs.read" } } },
+      "then": { "properties": { "args": { "required": ["path"], "properties": { "path": { "type": "string" } } } } }
+    },
+    {
+      "if": { "properties": { "action": { "const": "fs.write" } } },
+      "then": { "properties": { "args": { "required": ["path", "content_b64"], "properties": { "path": { "type": "string" }, "content_b64": { "type": "string" }, "mode": { "enum": ["atomic", "append"] } } } } }
+    },
+    {
+      "if": { "properties": { "action": { "const": "fs.delete" } } },
+      "then": { "properties": { "args": { "required": ["path", "permanent"], "properties": { "path": { "type": "string" }, "permanent": { "type": "boolean" } } } } }
+    },
+    {
+      "if": { "properties": { "action": { "const": "app.install" } } },
+      "then": { "properties": { "args": { "required": ["source", "id"], "properties": { "source": { "enum": ["apt", "flatpak"] }, "id": { "type": "string" } } } } }
+    },
+    {
+      "if": { "properties": { "action": { "const": "settings.set" } } },
+      "then": { "properties": { "args": { "required": ["namespace", "key", "value"], "properties": { "namespace": { "type": "string" }, "key": { "type": "string" }, "value": {} } } } }
+    },
+    {
+      "if": { "properties": { "action": { "const": "shell.exec" } } },
+      "then": { "properties": { "args": { "required": ["profile", "argv"], "properties": { "profile": { "enum": ["readonly-diag", "build-tools"] }, "argv": { "type": "array", "items": { "type": "string" }, "maxItems": 32 } } } } }
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+# Artifacts (never commit)
+*.iso
+*.img
+*.qcow2
+*.vdi
+*.vmdk
+*.raw
+*.ova
+build/out/
+target/
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+ccache/
+sccache/
+
+# Secrets / local config
+.env
+.env.*
+*.key
+*.pem
+secrets/
+*.kdbx
+wslconfig.local
+
+# OS noise
+.DS_Store
+Thumbs.db
+desktop.ini
