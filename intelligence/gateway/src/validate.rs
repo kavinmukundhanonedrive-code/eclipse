@@ -40,7 +40,7 @@ pub fn validate_args(action: Action, args: &BTreeMap<String, Value>) -> Result<(
         }
         Action::FsDelete => {
             path(args, "path")?;
-            if !matches!(args.get("permanent").and_then(Value::as_bool), Some(_)) {
+            if args.get("permanent").and_then(Value::as_bool).is_none() {
                 return Err("permanent must be a boolean".into());
             }
         }

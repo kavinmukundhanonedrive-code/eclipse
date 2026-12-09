@@ -257,8 +257,10 @@ fn net_fetch_denied_by_default() {
 
 #[test]
 fn net_fetch_honours_allowlist() {
-    let mut cfg = GateConfig::default();
-    cfg.egress_allowlist = vec!["example.com".into(), "*.debian.org".into()];
+    let cfg = GateConfig {
+        egress_allowlist: vec!["example.com".into(), "*.debian.org".into()],
+        ..GateConfig::default()
+    };
     let mut g = Gate::new(cfg);
 
     let exact = g.submit(&proposal("net.fetch", serde_json::json!({"url": "https://example.com/a?b=1"})), T0).unwrap();

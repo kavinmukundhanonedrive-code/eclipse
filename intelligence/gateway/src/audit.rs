@@ -24,6 +24,7 @@ pub struct AuditLog {
 }
 
 impl AuditLog {
+    #[allow(clippy::too_many_arguments)]
     pub fn append(
         &mut self,
         ts_ms: u64,
