@@ -55,6 +55,9 @@ pub enum GateError {
     Expired,
     UnknownApproval(String),
     ReusedTicket,
+    /// The audit log could not durably record the entry; the action must not
+    /// proceed (fail-closed).
+    Audit(String),
 }
 
 impl fmt::Display for GateError {
@@ -64,6 +67,7 @@ impl fmt::Display for GateError {
             GateError::Expired => write!(f, "expired"),
             GateError::UnknownApproval(id) => write!(f, "unknown or already-used approval {id}"),
             GateError::ReusedTicket => write!(f, "ticket already consumed"),
+            GateError::Audit(m) => write!(f, "audit write failed: {m}"),
         }
     }
 }
@@ -111,9 +115,14 @@ pub struct Gate {
 
 impl Gate {
     pub fn new(cfg: GateConfig) -> Self {
+        Self::with_audit(cfg, AuditLog::default())
+    }
+
+    /// Constructs a gate that continues an existing (verified) audit log.
+    pub fn with_audit(cfg: GateConfig, audit: AuditLog) -> Self {
         Self {
             cfg,
-            audit: AuditLog::default(),
+            audit,
             pending: HashMap::new(),
             tickets: HashMap::new(),
             consumed: HashSet::new(),
@@ -148,30 +157,35 @@ impl Gate {
                 let exp = now_ms + u64::from(proposal.expires_in_s) * 1000;
                 let id = format!("ap-{:016x}-{}", self.approvals_issued, &proposal_hash[..12]);
                 self.approvals_issued += 1;
-                self.pending.insert(
-                    id.clone(),
-                    Pending {
-                        proposal_id: proposal.id.clone(),
-                        action: proposal.action,
-                        risk,
-                        proposal_hash: proposal_hash.clone(),
-                        expires_at_ms: exp,
-                    },
-                );
                 (Some(id), Some(exp))
             }
             _ => (None, None),
         };
 
-        self.audit.append(
-            now_ms,
-            "proposal.submitted",
-            &proposal.id,
-            proposal.action.as_str(),
-            risk.as_str(),
-            decision.as_str(),
-            &format!("hash={proposal_hash}"),
-        );
+        self.audit
+            .append(
+                now_ms,
+                "proposal.submitted",
+                &proposal.id,
+                proposal.action.as_str(),
+                risk.as_str(),
+                decision.as_str(),
+                &format!("hash={proposal_hash}"),
+            )
+            .map_err(|e| GateError::Audit(e.to_string()))?;
+
+        if let (Some(id), Some(exp)) = (&approval_id, expires_at_ms) {
+            self.pending.insert(
+                id.clone(),
+                Pending {
+                    proposal_id: proposal.id.clone(),
+                    action: proposal.action,
+                    risk,
+                    proposal_hash: proposal_hash.clone(),
+                    expires_at_ms: exp,
+                },
+            );
+        }
 
         Ok(Submission {
             proposal_id: proposal.id,
@@ -193,21 +207,34 @@ impl Gate {
             .ok_or_else(|| GateError::UnknownApproval(approval_id.into()))?;
         if now_ms > p.expires_at_ms {
             let p = self.pending.remove(approval_id).expect("looked up above");
-            self.audit.append(
-                now_ms,
-                "approval.expired",
-                &p.proposal_id,
-                p.action.as_str(),
-                p.risk.as_str(),
-                "denied",
-                approval_id,
-            );
+            self.audit
+                .append(
+                    now_ms,
+                    "approval.expired",
+                    &p.proposal_id,
+                    p.action.as_str(),
+                    p.risk.as_str(),
+                    "denied",
+                    approval_id,
+                )
+                .map_err(|e| GateError::Audit(e.to_string()))?;
             return Err(GateError::Expired);
         }
         let p = self.pending.remove(approval_id).expect("looked up above");
         let token = proposal::hex_sha256(
             format!("{}|{}|{}", p.proposal_hash, approval_id, p.expires_at_ms).as_bytes(),
         );
+        self.audit
+            .append(
+                now_ms,
+                "approval.granted",
+                &p.proposal_id,
+                p.action.as_str(),
+                p.risk.as_str(),
+                Decision::from(p.risk).as_str(),
+                approval_id,
+            )
+            .map_err(|e| GateError::Audit(e.to_string()))?;
         let ticket = Ticket {
             token: token.clone(),
             proposal_id: p.proposal_id.clone(),
@@ -217,15 +244,6 @@ impl Gate {
             expires_at_ms: p.expires_at_ms,
         };
         self.tickets.insert(token, ticket.clone());
-        self.audit.append(
-            now_ms,
-            "approval.granted",
-            &p.proposal_id,
-            p.action.as_str(),
-            p.risk.as_str(),
-            Decision::from(p.risk).as_str(),
-            approval_id,
-        );
         Ok(ticket)
     }
 
@@ -237,42 +255,54 @@ impl Gate {
             None => return Err(GateError::UnknownApproval(format!("ticket {token}"))),
         };
         if now_ms > t.expires_at_ms {
+            self.audit
+                .append(
+                    now_ms,
+                    "ticket.expired",
+                    &t.proposal_id,
+                    t.action.as_str(),
+                    t.risk.as_str(),
+                    "denied",
+                    token,
+                )
+                .map_err(|e| GateError::Audit(e.to_string()))?;
             self.tickets.remove(token);
-            self.audit.append(
+            return Err(GateError::Expired);
+        }
+        self.audit
+            .append(
                 now_ms,
-                "ticket.expired",
+                "ticket.consumed",
                 &t.proposal_id,
                 t.action.as_str(),
                 t.risk.as_str(),
-                "denied",
+                Decision::from(t.risk).as_str(),
                 token,
-            );
-            return Err(GateError::Expired);
-        }
+            )
+            .map_err(|e| GateError::Audit(e.to_string()))?;
         self.tickets.remove(token);
         self.consumed.insert(token.to_string());
-        self.audit.append(
-            now_ms,
-            "ticket.consumed",
-            &t.proposal_id,
-            t.action.as_str(),
-            t.risk.as_str(),
-            Decision::from(t.risk).as_str(),
-            token,
-        );
         Ok(t)
     }
 
     /// Records that the privileged executor actually ran an allowed action.
-    pub fn record_execution(&mut self, submission: &Submission, now_ms: u64, outcome: &str) {
-        self.audit.append(
-            now_ms,
-            "action.executed",
-            &submission.proposal_id,
-            submission.action.as_str(),
-            submission.risk.as_str(),
-            submission.decision.as_str(),
-            outcome,
-        );
+    pub fn record_execution(
+        &mut self,
+        submission: &Submission,
+        now_ms: u64,
+        outcome: &str,
+    ) -> Result<(), GateError> {
+        self.audit
+            .append(
+                now_ms,
+                "action.executed",
+                &submission.proposal_id,
+                submission.action.as_str(),
+                submission.risk.as_str(),
+                submission.decision.as_str(),
+                outcome,
+            )
+            .map_err(|e| GateError::Audit(e.to_string()))?;
+        Ok(())
     }
 }
