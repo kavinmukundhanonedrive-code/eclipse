@@ -45,6 +45,16 @@ Note: D: is a second partition of the same 1 TB HDD, so it solves *capacity*, no
 optional upgrade later if build speed becomes a bottleneck. Never partition/reformat the
 existing disk without a full backup.
 
+**Already done on this machine (2026-12-09):** `D:\ECLIPSE` created with write access,
+repo relocated to `D:\ECLIPSE\eclipse`, artifacts dirs created. The old empty folder
+`C:\...\d2d4fafa\eclipse` stays locked by the editor until it restarts. After a restart,
+finish the junction (cmd, no admin needed):
+
+```
+rmdir /s /q C:\Users\rajan\Documents\Qoder\2026-12-09\d2d4fafa\eclipse
+mklink /J C:\Users\rajan\Documents\Qoder\2026-12-09\d2d4fafa\eclipse D:\ECLIPSE\eclipse
+```
+
 ## Step 3 — Install WSL2 with Debian 13 (build environment)
 
 Open **PowerShell as Administrator**:
