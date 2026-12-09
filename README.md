@@ -20,6 +20,14 @@ marketing claims. See `docs/PROJECT_STATUS.md` for the honest state of every sub
 - **Safety invariant:** no AI process runs as root; consequential actions require
   explicit human approval; every mutation is audited and reversible where possible.
 
+## See the shell now (design prototype)
+
+A runnable web prototype of the desktop shell lives in `desktop/shell/prototype/` —
+open `index.html` or serve it (`python -m http.server 8123`). It validates layout and
+interaction against the design reference and demonstrates the L2 approval gate; metrics
+and AI responses are simulated. It is the spec for the Qt6/QML shell, not the shipped
+desktop. Numbered demo steps: `docs/demo-runbook.md`.
+
 ## Read this first
 
 | Document | What it answers |

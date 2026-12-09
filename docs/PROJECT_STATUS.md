@@ -22,6 +22,7 @@ States: Not started · Under research · Designed · In development · Implement
 | Bootable amd64 image (Phase 1) | Not started | debos definition | E2: stock Debian minimal in VM |
 | Legacy 32-bit edition (Phase 5) | Under research | bookworm i386 frozen-stack policy | Phase 5 planning |
 | Desktop shell MVP (Phase 2) | Not started | blocked by Phase 1 gate | — |
+| Desktop shell prototype (web) | Implemented · visual-tested | Design validation + interaction spec for the QML port; scripted stub AI, simulated metrics. See `docs/demo-runbook.md` | Port to Qt6/QML after Phase 1 |
 | Intelligence core (Phase 3) | Not started | — | — |
 | Execution gateway (Phase 3) | Not started | schema drafted in architecture doc | — |
 | Compatibility: Wine/Proton | Not started | Phase 5, secondary | — |
@@ -46,6 +47,11 @@ States: Not started · Under research · Designed · In development · Implement
 
 ## Change log
 
+- 2026-12-09 — Desktop shell web prototype implemented in `desktop/shell/prototype/`
+  (home, windows, terminal/files/settings/assistant/monitor/calculator/store/power,
+  L2 approval demo); verified via headless captures + live interaction smoke test
+  (open/close/search). Design validation only — not the QML production shell.
+  Runbook: `docs/demo-runbook.md`.
 - 2026-12-09 — Storage blocker resolved: D: has 163 GB free; repo/artifacts relocate to
   `D:\ECLIPSE` (junction at old path); checker now gates on the VM volume.
 - 2026-12-09 — Phase 0 complete: assessment, 5 ADRs, architecture, dependency map,
