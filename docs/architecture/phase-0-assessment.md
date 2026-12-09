@@ -101,10 +101,11 @@ bypass. No root-level AI process exists by design. ADR-0003, ADR-0004.
 
 - **B-1 VT-x disabled.** Install VirtualBox/QEMU or WSL2 requires it. Action: enable
   `Intel Virtualization Technology` (and VT-d) in BIOS (HP: F10 at boot). User action.
-- **B-2 Disk nearly full.** Building ISOs + VM images + package caches needs
-  **≥ 100 GB free**. Options, in order of preference: external USB 3.0 SSD (≥ 250 GB) for
-  VM/build artifacts; or aggressively free internal space. A 40–60 GB VM disk alone will
-  not fit today. User action.
+- **B-2 Disk capacity — resolved.** D: (second partition, same 1 TB HDD) has
+  **163 GB free [measured]**. All VMs, ISOs and build artifacts move to `D:\ECLIPSE`
+  (one-time elevated folder creation; D: root is admin-only). C: stays at 92% and is no
+  longer used for heavy artifacts. Note: same physical disk → capacity solved, throughput
+  unchanged; an optional M.2 NVMe remains a speed upgrade, not a blocker.
 - **B-3 No build environment.** Install WSL2 + Debian 13 with systemd for reproducible
   build tooling (debos, debootstrap, signing); install VirtualBox 7 for boot testing.
   Steps in `docs/development-environment.md`.

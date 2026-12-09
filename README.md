@@ -56,8 +56,9 @@ bash scripts/check-host.sh
 ```
 
 Exit code 0 means the development host can start Phase 1. Known blockers on the current
-machine: VT-x disabled in BIOS, ~24 GB free of 258 GB, no WSL2/VM tooling — all covered
-in `docs/development-environment.md`.
+machine: VT-x disabled in BIOS, no WSL2/VM tooling — covered in
+`docs/development-environment.md`. Storage is resolved: D: has 163 GB free and all
+artifacts live under `D:\ECLIPSE`.
 
 ## Working rules
 

@@ -51,19 +51,29 @@ else
   fail "VT-x DISABLED in firmware — enable VTx/VTd in BIOS (HP: F10). See docs/development-environment.md step 1"
 fi
 
-# --- Free disk (C:) ---
-free_kb=$(df -k /c 2>/dev/null | awk 'NR==2 {print $4}')
+# --- Storage (VM/build volume: prefer D:, fall back to C:) ---
+if [ -d /d ]; then
+  free_kb=$(df -k /d 2>/dev/null | awk 'NR==2 {print $4}')
+  vol="D:"
+else
+  free_kb=$(df -k /c 2>/dev/null | awk 'NR==2 {print $4}')
+  vol="C:"
+fi
 if [ -n "$free_kb" ]; then
   free_gb=$((free_kb / 1048576))
   if [ "$free_gb" -ge 100 ]; then
-    pass "Free space C:: ${free_gb} GB (>= 100 GB)"
+    pass "Free space $vol (VM/build volume): ${free_gb} GB (>= 100 GB)"
   elif [ "$free_gb" -ge 40 ]; then
-    fail "Free space C:: ${free_gb} GB (< 100 GB; M.2 SSD / USB3 SSD / cleanup needed)"
+    fail "Free space $vol (VM/build volume): ${free_gb} GB (< 100 GB; free space or attach SSD)"
   else
-    fail "Free space C:: ${free_gb} GB (critically low; see docs/development-environment.md step 2)"
+    fail "Free space $vol (VM/build volume): ${free_gb} GB (critically low)"
   fi
 else
   warn "Free space: could not determine"
+fi
+c_free_kb=$(df -k /c 2>/dev/null | awk 'NR==2 {print $4}')
+if [ -n "$c_free_kb" ] && [ $((c_free_kb / 1048576)) -lt 10 ]; then
+  warn "C: free space very low ($((c_free_kb / 1048576)) GB) — repo/artifacts should live on D:"
 fi
 
 # --- WSL2 ---

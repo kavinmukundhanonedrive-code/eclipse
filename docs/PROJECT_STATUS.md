@@ -17,7 +17,7 @@ States: Not started · Under research · Designed · In development · Implement
 | Storage/update decision | Designed | ADR-0005 | Implement in Phase 1 |
 | Threat model | Designed | v0.1 | Expand at Phase 3 gate |
 | Test strategy | Designed | `docs/testing/test-strategy.md` | VM matrix setup |
-| Dev environment readiness | **Blocked** | VT-x firmware off; 24 GB free; no WSL/VM | User setup (see dev-environment.md) |
+| Dev environment readiness | **Blocked** | VT-x firmware off; no WSL/VM tooling. Storage resolved: D: has 163 GB free → artifacts on `D:\ECLIPSE` | User setup (see dev-environment.md) |
 | Host readiness checker | Implemented | `scripts/check-host.sh` | Run after setup |
 | Bootable amd64 image (Phase 1) | Not started | debos definition | E2: stock Debian minimal in VM |
 | Legacy 32-bit edition (Phase 5) | Under research | bookworm i386 frozen-stack policy | Phase 5 planning |
@@ -46,5 +46,7 @@ States: Not started · Under research · Designed · In development · Implement
 
 ## Change log
 
+- 2026-12-09 — Storage blocker resolved: D: has 163 GB free; repo/artifacts relocate to
+  `D:\ECLIPSE` (junction at old path); checker now gates on the VM volume.
 - 2026-12-09 — Phase 0 complete: assessment, 5 ADRs, architecture, dependency map,
   risk register, threat model, test strategy, repo skeleton, host checker.

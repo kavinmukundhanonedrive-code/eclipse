@@ -17,20 +17,33 @@ Without this, WSL2, VirtualBox and any performance VM will not run.
 
 Verify: Task Manager → Performance → CPU → bottom-right shows **Virtualization: Enabled**.
 
-## Step 2 — Secure ≥ 100 GB free storage (blocker)
+## Step 2 — Storage: use D: (153 GB free) — resolved
 
-Current C: has ~24 GB free — insufficient for VM disks + ISO builds.
+Verified on this machine: **D: has ~163 GB free** — enough for VMs, ISOs and build
+artifacts. C: stays at 92% and is no longer used for heavy artifacts.
 
-Preferred options:
-- **Add an M.2 SSD (best):** the 800 G2 DM has an M.2 2280 slot. A 500 GB NVMe is the
-  single best upgrade for this project (build speed + space). Install, then use it for
-  VMs/builds (e.g., `E:\eclipse\`).
-- **External USB 3.0 SSD (≥ 250 GB):** plug into a blue USB 3 port; use for VM images.
-- **Free up C::** Disk Cleanup (system files), uninstall unused software, move media.
-  Goal: ≥ 100 GB free.
+D: root is admin-only (`Users` have RX only), so create the project folder **once** with
+an elevated PowerShell:
 
-Never partition/reformat the existing disk without a full backup. All Phase 1 tests run
-in VMs until install testing intentionally targets real hardware.
+```powershell
+New-Item -ItemType Directory D:\ECLIPSE -Force
+icacls D:\ECLIPSE /grant "$($env:USERNAME):(OI)(CI)M"
+```
+
+Then the repository moves to `D:\ECLIPSE\eclipse` (with a junction left at the old path
+so existing tooling keeps working):
+
+| Path | Purpose |
+|---|---|
+| `D:\ECLIPSE\eclipse` | repository |
+| `D:\ECLIPSE\vms` | VM disks (40–60 GB each) |
+| `D:\ECLIPSE\images` | ISOs / built images |
+| `D:\ECLIPSE\cache` | ccache / package caches |
+
+Note: D: is a second partition of the same 1 TB HDD, so it solves *capacity*, not
+*throughput*. A cheap M.2 NVMe SSD (the 800 G2 DM has the slot) remains a worthwhile
+optional upgrade later if build speed becomes a bottleneck. Never partition/reformat the
+existing disk without a full backup.
 
 ## Step 3 — Install WSL2 with Debian 13 (build environment)
 
