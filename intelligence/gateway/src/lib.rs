@@ -133,6 +133,12 @@ impl Gate {
     /// failure is a denial; nothing is ever executed from here.
     pub fn submit(&mut self, json: &str, now_ms: u64) -> Result<Submission, GateError> {
         let proposal = proposal::parse_and_validate(json).map_err(GateError::Malformed)?;
+        if proposal.action == Action::NetFetch {
+            let url = proposal.args.get("url").and_then(|v| v.as_str()).unwrap_or("");
+            if !risk::egress_allowed(url, &self.cfg.egress_allowlist) {
+                return Err(GateError::Malformed(format!("egress denied for {url}")));
+            }
+        }
         let risk = risk::derive(proposal.action, &proposal.args, &self.cfg);
         let decision = Decision::from(risk);
         let proposal_hash = proposal.canonical_hash();

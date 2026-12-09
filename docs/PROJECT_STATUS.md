@@ -24,7 +24,7 @@ States: Not started · Under research · Designed · In development · Implement
 | Desktop shell MVP (Phase 2) | Not started | blocked by Phase 1 gate | — |
 | Desktop shell prototype (web) | Implemented · visual-tested | Design validation + interaction spec for the QML port; scripted stub AI, simulated metrics. See `docs/demo-runbook.md` | Port to Qt6/QML after Phase 1 |
 | Intelligence core (Phase 3) | Not started | — | — |
-| Execution gateway (Phase 3) | Tested (decision core) | `intelligence/gateway` (eclipse-gate): fail-closed parsing, derived L0–L3, single-use expiring tickets, hash-chained audit; 18 tests green. D-Bus surface + privileged executor pending | Wire D-Bus under WSL when hardware unblocked |
+| Execution gateway (Phase 3) | Tested (decision core) | `intelligence/gateway` (eclipse-gate): fail-closed parsing, derived L0–L3 incl. credential/boot-path escalation, deny-by-default egress allowlist, single-use expiring tickets, hash-chained audit; 22 tests green. D-Bus surface + privileged executor pending | Wire D-Bus under WSL when hardware unblocked |
 | Compatibility: Wine/Proton | Not started | Phase 5, secondary | — |
 | Compatibility: Waydroid | Not started | Phase 5, optional | — |
 | ECLIPSE Collective | Not started | extension points only; no implementation in v1 | — |
@@ -49,6 +49,11 @@ States: Not started · Under research · Designed · In development · Implement
 
 ## Change log
 
+- 2026-12-09 — Gateway security pass per ADR-0004/threat model: reads of
+  credentials/keyrings/boot config now L2; writes/moves/deletes there L3
+  (`~/.ssh`, `~/.gnupg`, keyrings, `/etc/shadow`, `/etc/polkit-1`, `/boot`, ...);
+  `net.fetch` deny-by-default with exact/`*.suffix` egress allowlist, rejecting
+  userinfo and lookalike hosts. 22/22 tests green.
 - 2026-12-09 — E2 image definition authored: `images/probe-amd64.yaml` (debos):
   Debian 13 trixie minbase, GPT + bios_grub, btrfs root, GRUB legacy-BIOS,
   zram-generator at 25% with zstd, serial + tty autologin probe overlay.

@@ -213,3 +213,66 @@ fn proposal_hash_binds_action_and_args_not_intent() {
     let h3 = g.submit(&other, T0).unwrap().proposal_hash;
     assert_ne!(h1, h3);
 }
+
+#[test]
+fn sensitive_reads_require_approval() {
+    let mut g = gate();
+    for path in [
+        "/home/user/.ssh/id_ed25519",
+        "/home/user/.local/share/keyrings/login.keyring",
+        "/home/user/.password-store/site.gpg",
+        "/etc/shadow",
+    ] {
+        let s = g.submit(&proposal("fs.read", serde_json::json!({"path": path})), T0).unwrap();
+        assert_eq!(s.decision, Decision::RequireApproval, "{path}");
+    }
+}
+
+#[test]
+fn sensitive_writes_moves_deletes_are_l3() {
+    let mut g = gate();
+    let write = g
+        .submit(&proposal("fs.write", serde_json::json!({"path": "/home/user/.ssh/authorized_keys", "content_b64": "aGk="})), T0)
+        .unwrap();
+    assert_eq!(write.decision, Decision::RequireAuth);
+    let move_out = g
+        .submit(&proposal("fs.move", serde_json::json!({"from": "/home/user/.gnupg/pubring.kbx", "to": "/home/user/Documents/kbx"})), T0)
+        .unwrap();
+    assert_eq!(move_out.decision, Decision::RequireAuth);
+    let delete = g
+        .submit(&proposal("fs.delete", serde_json::json!({"path": "/home/user/.ssh/id_rsa", "permanent": false})), T0)
+        .unwrap();
+    assert_eq!(delete.decision, Decision::RequireAuth);
+    let normal = g
+        .submit(&proposal("fs.write", serde_json::json!({"path": "/home/user/Documents/note.md", "content_b64": "aGk="})), T0)
+        .unwrap();
+    assert_eq!(normal.decision, Decision::AllowWithUndo);
+}
+
+#[test]
+fn net_fetch_denied_by_default() {
+    let s = gate().submit(&proposal("net.fetch", serde_json::json!({"url": "https://example.com/x"})), T0);
+    assert!(matches!(s, Err(GateError::Malformed(_))));
+}
+
+#[test]
+fn net_fetch_honours_allowlist() {
+    let mut cfg = GateConfig::default();
+    cfg.egress_allowlist = vec!["example.com".into(), "*.debian.org".into()];
+    let mut g = Gate::new(cfg);
+
+    let exact = g.submit(&proposal("net.fetch", serde_json::json!({"url": "https://example.com/a?b=1"})), T0).unwrap();
+    assert_eq!(exact.decision, Decision::AllowWithUndo);
+
+    let wildcard = g.submit(&proposal("net.fetch", serde_json::json!({"url": "https://api.debian.org/rel"})), T0).unwrap();
+    assert_eq!(wildcard.risk, RiskClass::L1);
+
+    for evil in [
+        "https://evil-example.com/",
+        "https://example.com.evil.net/",
+        "https://example.com@evil.net/",
+    ] {
+        let s = g.submit(&proposal("net.fetch", serde_json::json!({"url": evil})), T0);
+        assert!(matches!(s, Err(GateError::Malformed(_))), "{evil}");
+    }
+}
