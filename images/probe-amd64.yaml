@@ -1,0 +1,79 @@
+# ECLIPSE probe image (E2): minimal Debian 13 amd64 that must boot in
+# VirtualBox at 2048 MB with no desktop. Purpose: establish the Phase 1
+# baseline (boot time, idle RAM) and validate the build path.
+#
+# Build (on a Linux host with KVM and debos >= 1.1):
+#   sudo apt install debos btrfs-progs
+#   debos --artifactdir=build/out images/probe-amd64.yaml
+#
+# Output: build/out/eclipse-probe-amd64.img (raw, 4 GiB); convert for VBox:
+#   VBoxManage convertfromraw --format VDI eclipse-probe-amd64.img probe.vdi
+
+{{- $suite := or .suite "trixie" -}}
+{{- $mirror := or .mirror "http://deb.debian.org/debian" -}}
+{{- $image := or .image "eclipse-probe-amd64.img" -}}
+
+architecture: amd64
+
+actions:
+  - action: debootstrap
+    suite: {{ $suite }}
+    components:
+      - main
+    mirror: {{ $mirror }}
+    variant: minbase
+
+  - action: apt
+    description: Minimal probe system (systemd, kernel, GRUB, btrfs, zram)
+    packages:
+      - systemd
+      - systemd-sysv
+      - udev
+      - linux-image-amd64
+      - initramfs-tools
+      - grub-pc
+      - btrfs-progs
+      - systemd-zram-generator
+      - iproute2
+      - procps
+      - less
+      - nano
+      - tzdata
+      - ca-certificates
+
+  - action: overlay
+    description: Probe-only config (zram 25%, serial+tty autologin)
+    source: overlays/probe
+    destination: /
+
+  - action: run
+    description: Configure hostname and console
+    chroot: true
+    script: scripts/probe-setup.sh
+
+  - action: image-partition
+    imagename: {{ $image }}
+    imagesize: 4GB
+    partitiontable: gpt
+    partitions:
+      - name: bios
+        parttype: 21686148-6449-6E6F-744E-656564454649
+        partstart: 1MiB
+        partsize: 1MiB
+        flags: [bios_grub]
+      - name: root
+        parttype: 4f68bce3-e8cd-4db1-96e7-fbcaf984b709
+        partstart: 2MiB
+        partsize: 100%
+        fs: btrfs
+        mountpoints:
+          - /
+
+  - action: filesystem-deploy
+    description: Deploy rootfs onto the btrfs partition
+    setup_fstab: true
+
+  - action: run
+    description: Install GRUB for legacy BIOS and generate grub.cfg
+    chroot: true
+    script: scripts/install-grub.sh

@@ -19,7 +19,7 @@ States: Not started · Under research · Designed · In development · Implement
 | Test strategy | Designed | `docs/testing/test-strategy.md` | VM matrix setup |
 | Dev environment readiness | **Blocked** | VT-x firmware off; no WSL/VM tooling. Storage resolved: D: has 163 GB free → artifacts on `D:\ECLIPSE` | User setup (see dev-environment.md) |
 | Host readiness checker | Implemented | `scripts/check-host.sh` | Run after setup |
-| Bootable amd64 image (Phase 1) | Not started | debos definition | E2: stock Debian minimal in VM |
+| Bootable amd64 image (Phase 1) | Designed | debos recipe `images/probe-amd64.yaml`: trixie minbase, btrfs root, GRUB BIOS, zram 25%, serial console; probe overlay auto-login. Build needs Linux + KVM (WSL blocked) | Build + boot at 2048 MB, record baseline |
 | Legacy 32-bit edition (Phase 5) | Under research | bookworm i386 frozen-stack policy | Phase 5 planning |
 | Desktop shell MVP (Phase 2) | Not started | blocked by Phase 1 gate | — |
 | Desktop shell prototype (web) | Implemented · visual-tested | Design validation + interaction spec for the QML port; scripted stub AI, simulated metrics. See `docs/demo-runbook.md` | Port to Qt6/QML after Phase 1 |
@@ -42,12 +42,17 @@ States: Not started · Under research · Designed · In development · Implement
 
 1. Owner: run `docs/development-environment.md` steps 1–5 (VT-x, disk, WSL2, VM tooling).
 2. Eng: `scripts/check-host.sh` until all PASS.
-3. Eng: E2 — stock Debian 13 minimal image boots in VirtualBox at 2048 MB.
+3. Eng: E2 — build `images/probe-amd64.yaml` (debos) and boot it in VirtualBox at
+   2048 MB; record boot time / idle RAM in `docs/testing/reports/`.
 4. Eng: E3 — Rust gateway decision core done (`intelligence/gateway`, 18 tests); next:
    D-Bus hello-world for intelligenced/gate once WSL is usable.
 
 ## Change log
 
+- 2026-12-09 — E2 image definition authored: `images/probe-amd64.yaml` (debos):
+  Debian 13 trixie minbase, GPT + bios_grub, btrfs root, GRUB legacy-BIOS,
+  zram-generator at 25% with zstd, serial + tty autologin probe overlay.
+  Build requires Linux with KVM; execution deferred with the WSL unblock.
 - 2026-12-09 — Execution gateway decision core implemented: `intelligence/gateway`
   (crate `eclipse-gate`), Rust 1.100.1. Fail-closed proposal parsing (strict args,
   no relative/`..` paths), risk derived from action+args with model hints ignored,

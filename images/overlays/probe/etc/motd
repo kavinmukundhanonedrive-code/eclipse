@@ -1,0 +1,9 @@
+ECLIPSE probe image (E2, not a product build)
+
+  Measure the baseline:
+    systemd-analyze
+    systemd-analyze blame | head -15
+    free -m
+    zramctl
+
+  Record results in docs/testing/reports/ before moving to E3.
