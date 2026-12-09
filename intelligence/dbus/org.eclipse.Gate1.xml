@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  eclipse-gate D-Bus surface (ADR-0004). Session bus, per-user;
+  name org.eclipse.Gate1, object /org/eclipse/Gate.
+
+  All JSON arguments are serialised strings validated by the gate against
+  ActionProposal v1 (docs/specifications/action-proposal.schema.json) plus the
+  stricter per-action rules; extra fields are rejected. The model never sees a
+  ticket: only the approval UI calls Approve, and Execute consumes the ticket
+  at most once.
+
+  Error names:
+    org.eclipse.Gate1.Error.Malformed   proposal invalid or egress denied
+    org.eclipse.Gate1.Error.Expired     approval or ticket past its TTL
+    org.eclipse.Gate1.Error.Denied      unknown/reused approval or ticket
+    org.eclipse.Gate1.Error.Audit       audit log could not record; no action taken
+
+  If the gate is unreachable, nothing executes.
+-->
+<node name="/org/eclipse/Gate">
+  <interface name="org.eclipse.Gate1">
+    <method name="Submit">
+      <arg name="proposal" type="s" direction="in"/>
+      <arg name="submission" type="s" direction="out"/>
+    </method>
+
+    <method name="Approve">
+      <arg name="approval_id" type="s" direction="in"/>
+      <arg name="ticket" type="s" direction="out"/>
+    </method>
+
+    <method name="Execute">
+      <arg name="ticket" type="s" direction="in"/>
+      <arg name="result" type="s" direction="out"/>
+    </method>
+
+    <signal name="ApprovalRequested">
+      <arg name="approval_id" type="s"/>
+      <arg name="risk" type="s"/>
+      <arg name="expires_at_ms" type="t"/>
+    </signal>
+
+    <property name="Version" type="u" access="read"/>
+  </interface>
+</node>

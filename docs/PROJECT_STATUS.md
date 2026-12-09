@@ -49,6 +49,11 @@ States: Not started · Under research · Designed · In development · Implement
 
 ## Change log
 
+- 2026-12-09 — D-Bus interfaces specified (session bus, per-user):
+  `org.eclipse.Gate1` (Submit/Approve/Execute, ApprovalRequested signal,
+  JSON payloads, typed error names, tickets never reach the model) and
+  `org.eclipse.Intelligenced1` (Turn only; no approval/execute methods).
+  Files: `intelligence/dbus/*.xml`; zbus server implementation pending Linux.
 - 2026-12-09 — Durable audit: JSONL `AuditSink` with per-entry flush+sync;
   gateway refuses to act if the log cannot be written (`GateError::Audit`,
   fail-closed) and refuses to start on a tampered/broken log

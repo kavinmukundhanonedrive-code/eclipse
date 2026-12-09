@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  eclipse-intelligenced D-Bus surface (ADR-0003). Session bus, per-user;
+  name org.eclipse.Intelligenced1, object /org/eclipse/Intelligenced.
+
+  Turn carries only user text. The reply is the daemon's wire document
+  {message, proposals}; every proposal inside has already been submitted to
+  eclipse-gate and the reply carries the gate outcomes. The daemon has no
+  approval or execute methods: consent lives in the gate's approval UI.
+-->
+<node name="/org/eclipse/Intelligenced">
+  <interface name="org.eclipse.Intelligenced1">
+    <method name="Turn">
+      <arg name="user_text" type="s" direction="in"/>
+      <arg name="turn" type="s" direction="out"/>
+    </method>
+
+    <property name="Version" type="u" access="read"/>
+  </interface>
+</node>
