@@ -53,12 +53,28 @@
       "then": { "properties": { "args": { "required": ["path", "permanent"], "properties": { "path": { "type": "string" }, "permanent": { "type": "boolean" } } } } }
     },
     {
+      "if": { "properties": { "action": { "const": "fs.move" } } },
+      "then": { "properties": { "args": { "required": ["from", "to"], "properties": { "from": { "type": "string" }, "to": { "type": "string" } } } } }
+    },
+    {
       "if": { "properties": { "action": { "const": "app.install" } } },
       "then": { "properties": { "args": { "required": ["source", "id"], "properties": { "source": { "enum": ["apt", "flatpak"] }, "id": { "type": "string" } } } } }
     },
     {
+      "if": { "properties": { "action": { "const": "app.remove" } } },
+      "then": { "properties": { "args": { "required": ["id"], "properties": { "id": { "type": "string", "maxLength": 128, "pattern": "^[A-Za-z0-9._@:+-]+$" } } } } }
+    },
+    {
       "if": { "properties": { "action": { "const": "settings.set" } } },
       "then": { "properties": { "args": { "required": ["namespace", "key", "value"], "properties": { "namespace": { "type": "string" }, "key": { "type": "string" }, "value": {} } } } }
+    },
+    {
+      "if": { "properties": { "action": { "const": "service.restart" } } },
+      "then": { "properties": { "args": { "required": ["unit"], "properties": { "unit": { "type": "string", "maxLength": 128, "pattern": "^[A-Za-z0-9._@:-]+$" } } } } }
+    },
+    {
+      "if": { "properties": { "action": { "const": "net.fetch" } } },
+      "then": { "properties": { "args": { "required": ["url"], "properties": { "url": { "type": "string", "maxLength": 2048, "pattern": "^https?://" } } } } }
     },
     {
       "if": { "properties": { "action": { "const": "shell.exec" } } },

@@ -1,0 +1,272 @@
+//! eclipse-gate — the single fail-closed broker between intelligence and the
+//! operating system (ADR-0004). This crate is the pure decision core: parsing,
+//! derived risk classification, approval tickets and a hash-chained audit log.
+//! The D-Bus surface and privileged execution land separately; nothing here
+//! ever runs an action.
+
+pub mod audit;
+pub mod proposal;
+pub mod risk;
+pub mod validate;
+
+use std::collections::{HashMap, HashSet};
+use std::fmt;
+
+use audit::AuditLog;
+use proposal::Action;
+use risk::{GateConfig, RiskClass};
+
+pub const VERSION: u32 = 1;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Decision {
+    AllowAudited,
+    AllowWithUndo,
+    RequireApproval,
+    RequireAuth,
+}
+
+impl Decision {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Decision::AllowAudited => "allow_audited",
+            Decision::AllowWithUndo => "allow_with_undo",
+            Decision::RequireApproval => "require_approval",
+            Decision::RequireAuth => "require_auth",
+        }
+    }
+}
+
+impl From<RiskClass> for Decision {
+    fn from(r: RiskClass) -> Self {
+        match r {
+            RiskClass::L0 => Decision::AllowAudited,
+            RiskClass::L1 => Decision::AllowWithUndo,
+            RiskClass::L2 => Decision::RequireApproval,
+            RiskClass::L3 => Decision::RequireAuth,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GateError {
+    /// Proposal unparseable or failed validation. Always a denial.
+    Malformed(String),
+    Expired,
+    UnknownApproval(String),
+    ReusedTicket,
+}
+
+impl fmt::Display for GateError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            GateError::Malformed(m) => write!(f, "malformed: {m}"),
+            GateError::Expired => write!(f, "expired"),
+            GateError::UnknownApproval(id) => write!(f, "unknown or already-used approval {id}"),
+            GateError::ReusedTicket => write!(f, "ticket already consumed"),
+        }
+    }
+}
+
+impl std::error::Error for GateError {}
+
+#[derive(Debug, Clone)]
+pub struct Submission {
+    pub proposal_id: String,
+    pub action: Action,
+    pub risk: RiskClass,
+    pub decision: Decision,
+    pub proposal_hash: String,
+    /// Present for L2/L3: pass to `approve` after the UI/polkit decision.
+    pub approval_id: Option<String>,
+    pub expires_at_ms: Option<u64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Ticket {
+    pub token: String,
+    pub proposal_id: String,
+    pub action: Action,
+    pub risk: RiskClass,
+    pub proposal_hash: String,
+    pub expires_at_ms: u64,
+}
+
+struct Pending {
+    proposal_id: String,
+    action: Action,
+    risk: RiskClass,
+    proposal_hash: String,
+    expires_at_ms: u64,
+}
+
+pub struct Gate {
+    cfg: GateConfig,
+    audit: AuditLog,
+    pending: HashMap<String, Pending>,
+    tickets: HashMap<String, Ticket>,
+    consumed: HashSet<String>,
+    approvals_issued: u64,
+}
+
+impl Gate {
+    pub fn new(cfg: GateConfig) -> Self {
+        Self {
+            cfg,
+            audit: AuditLog::default(),
+            pending: HashMap::new(),
+            tickets: HashMap::new(),
+            consumed: HashSet::new(),
+            approvals_issued: 0,
+        }
+    }
+
+    pub fn config(&self) -> &GateConfig {
+        &self.cfg
+    }
+
+    pub fn audit(&self) -> &AuditLog {
+        &self.audit
+    }
+
+    /// Entry point for everything the model produces. Any parse or validation
+    /// failure is a denial; nothing is ever executed from here.
+    pub fn submit(&mut self, json: &str, now_ms: u64) -> Result<Submission, GateError> {
+        let proposal = proposal::parse_and_validate(json).map_err(GateError::Malformed)?;
+        let risk = risk::derive(proposal.action, &proposal.args, &self.cfg);
+        let decision = Decision::from(risk);
+        let proposal_hash = proposal.canonical_hash();
+
+        let (approval_id, expires_at_ms) = match risk {
+            RiskClass::L2 | RiskClass::L3 => {
+                let exp = now_ms + u64::from(proposal.expires_in_s) * 1000;
+                let id = format!("ap-{:016x}-{}", self.approvals_issued, &proposal_hash[..12]);
+                self.approvals_issued += 1;
+                self.pending.insert(
+                    id.clone(),
+                    Pending {
+                        proposal_id: proposal.id.clone(),
+                        action: proposal.action,
+                        risk,
+                        proposal_hash: proposal_hash.clone(),
+                        expires_at_ms: exp,
+                    },
+                );
+                (Some(id), Some(exp))
+            }
+            _ => (None, None),
+        };
+
+        self.audit.append(
+            now_ms,
+            "proposal.submitted",
+            &proposal.id,
+            proposal.action.as_str(),
+            risk.as_str(),
+            decision.as_str(),
+            &format!("hash={proposal_hash}"),
+        );
+
+        Ok(Submission {
+            proposal_id: proposal.id,
+            action: proposal.action,
+            risk,
+            decision,
+            proposal_hash,
+            approval_id,
+            expires_at_ms,
+        })
+    }
+
+    /// Called only after the user (L2) or polkit (L3) has consented. Returns a
+    /// ticket bound to the proposal hash; the approval itself is single-use.
+    pub fn approve(&mut self, approval_id: &str, now_ms: u64) -> Result<Ticket, GateError> {
+        let p = self
+            .pending
+            .get(approval_id)
+            .ok_or_else(|| GateError::UnknownApproval(approval_id.into()))?;
+        if now_ms > p.expires_at_ms {
+            let p = self.pending.remove(approval_id).expect("looked up above");
+            self.audit.append(
+                now_ms,
+                "approval.expired",
+                &p.proposal_id,
+                p.action.as_str(),
+                p.risk.as_str(),
+                "denied",
+                approval_id,
+            );
+            return Err(GateError::Expired);
+        }
+        let p = self.pending.remove(approval_id).expect("looked up above");
+        let token = proposal::hex_sha256(
+            format!("{}|{}|{}", p.proposal_hash, approval_id, p.expires_at_ms).as_bytes(),
+        );
+        let ticket = Ticket {
+            token: token.clone(),
+            proposal_id: p.proposal_id.clone(),
+            action: p.action,
+            risk: p.risk,
+            proposal_hash: p.proposal_hash.clone(),
+            expires_at_ms: p.expires_at_ms,
+        };
+        self.tickets.insert(token, ticket.clone());
+        self.audit.append(
+            now_ms,
+            "approval.granted",
+            &p.proposal_id,
+            p.action.as_str(),
+            p.risk.as_str(),
+            Decision::from(p.risk).as_str(),
+            approval_id,
+        );
+        Ok(ticket)
+    }
+
+    /// Marks a ticket as used. Each token is accepted at most once.
+    pub fn consume(&mut self, token: &str, now_ms: u64) -> Result<Ticket, GateError> {
+        let t = match self.tickets.get(token) {
+            Some(t) => t.clone(),
+            None if self.consumed.contains(token) => return Err(GateError::ReusedTicket),
+            None => return Err(GateError::UnknownApproval(format!("ticket {token}"))),
+        };
+        if now_ms > t.expires_at_ms {
+            self.tickets.remove(token);
+            self.audit.append(
+                now_ms,
+                "ticket.expired",
+                &t.proposal_id,
+                t.action.as_str(),
+                t.risk.as_str(),
+                "denied",
+                token,
+            );
+            return Err(GateError::Expired);
+        }
+        self.tickets.remove(token);
+        self.consumed.insert(token.to_string());
+        self.audit.append(
+            now_ms,
+            "ticket.consumed",
+            &t.proposal_id,
+            t.action.as_str(),
+            t.risk.as_str(),
+            Decision::from(t.risk).as_str(),
+            token,
+        );
+        Ok(t)
+    }
+
+    /// Records that the privileged executor actually ran an allowed action.
+    pub fn record_execution(&mut self, submission: &Submission, now_ms: u64, outcome: &str) {
+        self.audit.append(
+            now_ms,
+            "action.executed",
+            &submission.proposal_id,
+            submission.action.as_str(),
+            submission.risk.as_str(),
+            submission.decision.as_str(),
+            outcome,
+        );
+    }
+}

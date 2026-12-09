@@ -24,7 +24,7 @@ States: Not started · Under research · Designed · In development · Implement
 | Desktop shell MVP (Phase 2) | Not started | blocked by Phase 1 gate | — |
 | Desktop shell prototype (web) | Implemented · visual-tested | Design validation + interaction spec for the QML port; scripted stub AI, simulated metrics. See `docs/demo-runbook.md` | Port to Qt6/QML after Phase 1 |
 | Intelligence core (Phase 3) | Not started | — | — |
-| Execution gateway (Phase 3) | Not started | schema drafted in architecture doc | — |
+| Execution gateway (Phase 3) | Tested (decision core) | `intelligence/gateway` (eclipse-gate): fail-closed parsing, derived L0–L3, single-use expiring tickets, hash-chained audit; 18 tests green. D-Bus surface + privileged executor pending | Wire D-Bus under WSL when hardware unblocked |
 | Compatibility: Wine/Proton | Not started | Phase 5, secondary | — |
 | Compatibility: Waydroid | Not started | Phase 5, optional | — |
 | ECLIPSE Collective | Not started | extension points only; no implementation in v1 | — |
@@ -43,10 +43,17 @@ States: Not started · Under research · Designed · In development · Implement
 1. Owner: run `docs/development-environment.md` steps 1–5 (VT-x, disk, WSL2, VM tooling).
 2. Eng: `scripts/check-host.sh` until all PASS.
 3. Eng: E2 — stock Debian 13 minimal image boots in VirtualBox at 2048 MB.
-4. Eng: E3 — hardened unit skeleton + hello-world D-Bus for intelligenced/gate.
+4. Eng: E3 — Rust gateway decision core done (`intelligence/gateway`, 18 tests); next:
+   D-Bus hello-world for intelligenced/gate once WSL is usable.
 
 ## Change log
 
+- 2026-12-09 — Execution gateway decision core implemented: `intelligence/gateway`
+  (crate `eclipse-gate`), Rust 1.100.1. Fail-closed proposal parsing (strict args,
+  no relative/`..` paths), risk derived from action+args with model hints ignored,
+  L2/L3 single-use expiring approval tickets, SHA-256 hash-chained audit with
+  tamper detection. Schema extended to pin `fs.move`, `app.remove`,
+  `service.restart`, `net.fetch`. 18/18 tests green (`cargo test`).
 - 2026-12-09 — Desktop shell web prototype implemented in `desktop/shell/prototype/`
   (home, windows, terminal/files/settings/assistant/monitor/calculator/store/power,
   L2 approval demo); verified via headless captures + live interaction smoke test
