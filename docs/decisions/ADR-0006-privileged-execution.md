@@ -64,11 +64,15 @@ existing polkit-mediated APIs, never held.
 8. **Execute wiring is gated on consent enforcement, not just backends.**
    The first real backend (file broker) is implemented and CI-tested, but
    `org.eclipse.Gate1.Execute` stays `Denied` until the approval sheet owns
-   `Approve`: today any session client that knows an `approval_id` could call
-   `Approve`, so enabling execution now would let a process self-approve.
-   The consent UI (per the approval-UX contract) is the prerequisite for
-   wiring `Execute` to the executor; the recording backend is test
-   scaffolding, never a product backend.
+   `Approve`. Consent enforcement now exists at the bus level (2026-12-10):
+   a single registered approval broker receives `ApprovalRequested` as a
+   directed signal, `Approve` checks the caller's bus-authenticated unique
+   name, and with no broker registered all approvals are denied. Residual
+   risk (first-registrant wins) is accepted until the shell starts first in
+   the session and L3 polkit re-auth lands. The consent *UI* (per the
+   approval-UX contract) is still the prerequisite for wiring `Execute` to
+   the executor; the recording backend is test scaffolding, never a product
+   backend.
 
 ## Consequences
 

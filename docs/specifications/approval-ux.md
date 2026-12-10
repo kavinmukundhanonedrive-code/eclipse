@@ -7,12 +7,29 @@ The gate is fail-closed and the model never executes. The approval sheet is
 the **only** component that calls `Approve`, and therefore the only place
 where consent can ever be given. Everything below exists to keep that true.
 
+## Consent enforcement (bus level, implemented 2026-12-10)
+
+The shell must call `RegisterApprovalBroker()` once at startup; the first
+caller wins and later registrations from other connections get
+`Denied("an approval broker is already registered")`.
+
+- `ApprovalRequested` is emitted as a **directed signal** to the broker's
+  connection only; other clients never see the `approval_id` on the wire.
+- `Approve` verifies the caller's unique bus name (authenticated by the bus
+  daemon, not forgeable) against the registered broker; anyone else gets
+  `Denied("only the registered approval broker may approve")`, and with no
+  broker registered every `Approve` is denied.
+- Residual risk (accepted until polkit): a same-user process that registers
+  *before* the shell starts would be the broker. In the shipped image the
+  shell is the session's first client; L3 still requires polkit re-auth, and
+  `Execute` remains unwired. Revisit when the shell ships.
+
 ## Flow
 
 ```
 Turn ──► Session ──► Gate.Submit ──► Submission (L2/L3: approval_id)
-                                 └─ signal ApprovalRequested(id, risk, expires_at_ms)
-Shell ◄──────────────────────────────────────────┘
+                                 └─ directed signal ApprovalRequested(id, risk, expires_at_ms)
+Shell (registered broker) ◄──────────────────────┘
 Shell (user) ──► Gate.Approve(id) ──► Ticket (single-use, expiring)
 Shell ──► Eclipse executor (privileged, not built yet) ──► Execute(ticket)
 ```

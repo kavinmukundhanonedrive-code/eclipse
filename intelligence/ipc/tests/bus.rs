@@ -99,6 +99,7 @@ async fn submit_approve_and_signal_round_trip() {
         return;
     };
     let gate = gate_proxy(&client).await;
+    gate.call_method("RegisterApprovalBroker", &()).await.unwrap();
     let mut signals = gate.receive_signal("ApprovalRequested").await.unwrap();
 
     let call = proposal(
@@ -129,6 +130,91 @@ async fn submit_approve_and_signal_round_trip() {
         serde_json::from_str(&reply.body().deserialize::<String>().unwrap()).unwrap();
     assert_eq!(ticket["risk"], "L2");
     assert!(ticket["token"].as_str().unwrap().len() >= 32);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn approve_requires_the_registered_broker() {
+    let Some((bus, _server, client)) = start_pair(&[]).await else {
+        eprintln!("skipping: dbus-daemon unavailable");
+        return;
+    };
+    let broker = gate_proxy(&client).await;
+    broker
+        .call_method("RegisterApprovalBroker", &())
+        .await
+        .unwrap();
+
+    let rogue_conn = zbus::connection::Builder::address(bus.addr.as_str())
+        .unwrap()
+        .build()
+        .await
+        .unwrap();
+    let rogue = gate_proxy(&rogue_conn).await;
+
+    let err = rogue
+        .call_method("RegisterApprovalBroker", &())
+        .await
+        .unwrap_err();
+    assert_denied(err, "already registered");
+
+    let call = proposal(
+        "app.install",
+        serde_json::json!({"source": "apt", "id": "htop"}),
+    );
+    let reply = rogue.call_method("Submit", &(call,)).await.unwrap();
+    let sub: serde_json::Value =
+        serde_json::from_str(&reply.body().deserialize::<String>().unwrap()).unwrap();
+    let approval_id = sub["approval_id"].as_str().unwrap().to_string();
+
+    let err = rogue
+        .call_method("Approve", &(approval_id.clone(),))
+        .await
+        .unwrap_err();
+    assert_denied(err, "approval broker");
+
+    let reply = broker
+        .call_method("Approve", &(approval_id,))
+        .await
+        .unwrap();
+    let ticket: serde_json::Value =
+        serde_json::from_str(&reply.body().deserialize::<String>().unwrap()).unwrap();
+    assert!(ticket["token"].as_str().unwrap().len() >= 32);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn approve_without_a_broker_is_denied() {
+    let Some((_bus, _server, client)) = start_pair(&[]).await else {
+        eprintln!("skipping: dbus-daemon unavailable");
+        return;
+    };
+    let gate = gate_proxy(&client).await;
+    let call = proposal(
+        "app.install",
+        serde_json::json!({"source": "apt", "id": "htop"}),
+    );
+    let reply = gate.call_method("Submit", &(call,)).await.unwrap();
+    let sub: serde_json::Value =
+        serde_json::from_str(&reply.body().deserialize::<String>().unwrap()).unwrap();
+    let approval_id = sub["approval_id"].as_str().unwrap().to_string();
+
+    let err = gate
+        .call_method("Approve", &(approval_id,))
+        .await
+        .unwrap_err();
+    assert_denied(err, "no approval broker");
+}
+
+fn assert_denied(err: zbus::Error, needle: &str) {
+    match err {
+        zbus::Error::MethodError(name, msg, _) => {
+            assert_eq!(name.as_str(), "org.eclipse.Gate1.Error.Denied");
+            assert!(
+                msg.as_deref().unwrap_or_default().contains(needle),
+                "unexpected message: {msg:?}"
+            );
+        }
+        other => panic!("unexpected error: {other:?}"),
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
