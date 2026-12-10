@@ -20,7 +20,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Test gateway and daemon
+      - name: Ensure a session bus for ipc tests
+        run: sudo apt-get install -y dbus
+      - name: Test workspace (gate, daemon, ipc)
         run: cargo test --manifest-path intelligence/Cargo.toml --locked
       - name: Clippy
         run: cargo clippy --manifest-path intelligence/Cargo.toml --all-targets -- -D warnings

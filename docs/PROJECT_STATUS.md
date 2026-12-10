@@ -19,7 +19,7 @@ States: Not started · Under research · Designed · In development · Implement
 | Test strategy | Designed | `docs/testing/test-strategy.md` | VM matrix setup |
 | Dev environment readiness | **Blocked (local VMs only)** | VT-x firmware off; no WSL/VM tooling. CI track added: image builds and 2048 MB boot tests on stock GitHub runners, no KVM. Storage resolved: D: has 163 GB free → artifacts on `D:\ECLIPSE` | Optional BIOS unblock for local VMs |
 | Host readiness checker | Implemented | `scripts/check-host.sh` | Run after optional local setup |
-| Bootable amd64 image (Phase 1) | Tested (CI boot smoke) | Live ISO builds and boots to a root shell in CI (`images/scripts/build-live-iso.sh`; `images.yml` ISO job + QEMU TCG smoke at 2048 MB). Probe overlay: zram 25% zstd, tty+serial root autologin. Baseline: `docs/testing/reports/2026-12-10-probe-2048mb-ci.md`. debos recipe `probe-amd64.yaml` retained for the release disk image | Capture `free -m`/`systemd-analyze` in the smoke; native F9 USB baseline |
+| Bootable amd64 image (Phase 1) | Tested (CI boot smoke) | Live ISO builds and boots to a root shell in CI (`images/scripts/build-live-iso.sh`; `images.yml` ISO job + QEMU TCG smoke at 2048 MB). Probe overlay: zram 25% zstd, tty+serial root autologin. Run 6 captures idle metrics over serial: **182 MiB used, 1788 available, zram 492 MiB idle, 54.9 s TCG boot**. Baseline: `docs/testing/reports/2026-12-10-probe-2048mb-ci.md`. debos recipe `probe-amd64.yaml` retained for the release disk image | Native F9 USB baseline (owner, optional) |
 | Legacy 32-bit edition (Phase 5) | Under research | bookworm i386 frozen-stack policy | Phase 5 planning |
 | Desktop shell MVP (Phase 2) | Not started | blocked by Phase 1 gate | — |
 | Desktop shell prototype (web) | Implemented · visual-tested | Design validation + interaction spec for the QML port; scripted stub AI, simulated metrics. See `docs/demo-runbook.md` | Port to Qt6/QML after Phase 1 |
@@ -40,14 +40,30 @@ States: Not started · Under research · Designed · In development · Implement
 
 ## Immediate actions
 
-1. Eng: capture idle `free -m`, `zramctl` and `systemd-analyze` in the CI boot
-   smoke (drive them over the serial console before shutdown) and fold the
-   numbers into the baseline report.
+1. Eng: confirm the D-Bus surface green in CI (`eclipse-ipc` bus tests run
+   against a private dbus-daemon on Linux) and flip the gateway/daemon rows.
 2. Owner (optional): F9-boot the ISO from USB on the 2 GB machine for a native
    baseline; the BIOS/VT-x unblock is only needed for local VMs.
-3. Eng: E3 — D-Bus hello-world for intelligenced/gate (Linux target).
+3. Eng: approval UX contract — `ApprovalRequested` → QML approval sheet →
+   `Approve` (the only path that can ever mint a ticket).
 
 ## Change log
+
+- 2026-12-10 — Idle metrics captured in the CI boot smoke (run 6, `b19c9b2`):
+  182 MiB used of 1971 MiB, 1788 available, zram 492.8M zstd idle at priority
+  100, 54.9 s kernel+userspace under QEMU TCG. Smoke now drives
+  `systemd-analyze`/`free -m`/`zramctl` over the serial console via a FIFO
+  before `poweroff`. Folded into the 2048 MB baseline report.
+- 2026-12-10 — D-Bus surface implemented (`intelligence/ipc`, zbus 5 pinned:
+  6.x dropped the blocking client used by the tests). `eclipse-sessiond`
+  serves `org.eclipse.Gate1` and `org.eclipse.Intelligenced1` on the session
+  bus from one shared agent (one audit chain); typed errors per the XML
+  (`org.eclipse.*.Error.*`), `ApprovalRequested` emitted on L2/L3 Submit,
+  `Execute` fails closed with `Denied` until a privileged executor exists.
+  `AuditSink` gained a `Send` bound so the gate can live behind a Mutex.
+  4 bus tests against a private dbus-daemon + 8 agent tests; CI installs
+  `dbus` for the Rust job. Workspace: 49 tests locally (bus tests skip on
+  Windows), clippy clean.
 
 - 2026-12-10 — Probe live ISO boots green in CI: run 5 reaches root autologin
   at 2048 MB under QEMU TCG (`-cpu max`, multithreaded TCG, virtio-rng) in a

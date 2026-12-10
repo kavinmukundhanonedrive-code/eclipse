@@ -14,6 +14,8 @@
     org.eclipse.Gate1.Error.Expired     approval or ticket past its TTL
     org.eclipse.Gate1.Error.Denied      unknown/reused approval or ticket
     org.eclipse.Gate1.Error.Audit       audit log could not record; no action taken
+    org.eclipse.Gate1.Error.Denied      Execute also returns this while no
+                                        privileged executor exists: fail closed
 
   If the gate is unreachable, nothing executes.
 -->

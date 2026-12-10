@@ -27,7 +27,8 @@ pub struct AuditEntry {
 }
 
 /// Durable destination for audit entries (e.g. JSONL file, syslog shim).
-pub trait AuditSink: fmt::Debug {
+/// Send so the gate can live behind a Mutex in the D-Bus server thread.
+pub trait AuditSink: fmt::Debug + Send {
     fn write(&mut self, entry: &AuditEntry) -> io::Result<()>;
 }
 

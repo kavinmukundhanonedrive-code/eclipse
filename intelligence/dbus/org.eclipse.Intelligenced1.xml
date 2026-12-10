@@ -7,6 +7,11 @@
   {message, proposals}; every proposal inside has already been submitted to
   eclipse-gate and the reply carries the gate outcomes. The daemon has no
   approval or execute methods: consent lives in the gate's approval UI.
+
+  Error names:
+    org.eclipse.Intelligenced1.Error.Provider  model endpoint failed
+    org.eclipse.Intelligenced1.Error.Protocol  model reply violated the wire protocol
+    org.eclipse.Intelligenced1.Error.Gate      gate refused a proposal (denied/audit/...)
 -->
 <node name="/org/eclipse/Intelligenced">
   <interface name="org.eclipse.Intelligenced1">

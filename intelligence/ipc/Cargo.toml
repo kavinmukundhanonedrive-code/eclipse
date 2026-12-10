@@ -1,0 +1,19 @@
+[package]
+name = "eclipse-ipc"
+version = "0.1.0"
+edition = "2021"
+description = "Session-agent core and D-Bus surfaces for eclipse-gate and eclipse-intelligenced (ADR-0003/0004)"
+
+[dependencies]
+eclipse-gate = { path = "../gateway" }
+eclipse-intelligenced = { path = "../daemon" }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
+zbus = "5"
+
+[dev-dependencies]
+futures-util = "0.3"
+
+[[bin]]
+name = "eclipse-sessiond"
+path = "src/bin/eclipse-sessiond.rs"
