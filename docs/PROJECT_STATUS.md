@@ -19,12 +19,12 @@ States: Not started · Under research · Designed · In development · Implement
 | Test strategy | Designed | `docs/testing/test-strategy.md` | VM matrix setup |
 | Dev environment readiness | **Blocked (local VMs only)** | VT-x firmware off; no WSL/VM tooling. CI track added: image builds and 2048 MB boot tests on stock GitHub runners, no KVM. Storage resolved: D: has 163 GB free → artifacts on `D:\ECLIPSE` | Optional BIOS unblock for local VMs |
 | Host readiness checker | Implemented | `scripts/check-host.sh` | Run after optional local setup |
-| Bootable amd64 image (Phase 1) | In development (CI track) | `images/scripts/build-live-iso.sh`: trixie minbase → live-boot initramfs → zstd squashfs → BIOS/UEFI hybrid live ISO; probe overlay (zram 25% zstd, tty+serial root autologin). `images.yml` builds it and boot-smoke-tests under QEMU TCG at 2048 MB. debos recipe `probe-amd64.yaml` retained for the release disk image | First green CI run + baseline capture |
+| Bootable amd64 image (Phase 1) | Tested (CI boot smoke) | Live ISO builds and boots to a root shell in CI (`images/scripts/build-live-iso.sh`; `images.yml` ISO job + QEMU TCG smoke at 2048 MB). Probe overlay: zram 25% zstd, tty+serial root autologin. Baseline: `docs/testing/reports/2026-12-10-probe-2048mb-ci.md`. debos recipe `probe-amd64.yaml` retained for the release disk image | Capture `free -m`/`systemd-analyze` in the smoke; native F9 USB baseline |
 | Legacy 32-bit edition (Phase 5) | Under research | bookworm i386 frozen-stack policy | Phase 5 planning |
 | Desktop shell MVP (Phase 2) | Not started | blocked by Phase 1 gate | — |
 | Desktop shell prototype (web) | Implemented · visual-tested | Design validation + interaction spec for the QML port; scripted stub AI, simulated metrics. See `docs/demo-runbook.md` | Port to Qt6/QML after Phase 1 |
 | Intelligence core (Phase 3) | Tested (session + provider) | `intelligence/daemon` (eclipse-intelligenced): strict model wire protocol (1 turn object, ≤4 proposals, fenced or bare JSON), provider trait + scripted provider, OpenAI-compatible HTTP provider (BYO key, 64 KiB response cap, no key in errors) with offline stub tests; proposals handed to eclipse-gate; 14 tests green; no execution path by construction | D-Bus surface + approval UX contract |
-| Execution gateway (Phase 3) | Tested (decision core) | `intelligence/gateway` (eclipse-gate): fail-closed parsing, derived L0–L3 incl. credential/boot-path escalation, deny-by-default egress allowlist, single-use expiring tickets, durable hash-chained audit (JSONL sink; tampered log refuses to open; verify binary `eclipse-audit-verify`); 36 tests green. D-Bus surface + privileged executor pending | Wire D-Bus under WSL when hardware unblocked |
+| Execution gateway (Phase 3) | Tested (decision core) | `intelligence/gateway` (eclipse-gate): fail-closed parsing, derived L0–L3 incl. credential/boot-path escalation, deny-by-default egress allowlist, single-use expiring tickets, durable hash-chained audit (JSONL sink; tampered log refuses to open; verify binary `eclipse-audit-verify`); 36 tests green. D-Bus surface + privileged executor pending | D-Bus surface for the gate (CI-tested) |
 | Compatibility: Wine/Proton | Not started | Phase 5, secondary | — |
 | Compatibility: Waydroid | Not started | Phase 5, optional | — |
 | ECLIPSE Collective | Not started | extension points only; no implementation in v1 | — |
@@ -40,16 +40,24 @@ States: Not started · Under research · Designed · In development · Implement
 
 ## Immediate actions
 
-1. Eng: create the GitHub repo and run `CI` + `Probe image` to green
-   (workflows in `.github/workflows/`).
-2. Eng: save the ISO artifact and serial log from the first green run under
-   `docs/testing/reports/` with the 2048 MB baseline numbers.
-3. Owner (optional now): F9-boot the ISO from USB on the 2 GB machine for a
-   native baseline; the BIOS/VT-x unblock is only needed for local VMs.
-4. Eng: E3 — D-Bus hello-world for intelligenced/gate (Linux target).
+1. Eng: capture idle `free -m`, `zramctl` and `systemd-analyze` in the CI boot
+   smoke (drive them over the serial console before shutdown) and fold the
+   numbers into the baseline report.
+2. Owner (optional): F9-boot the ISO from USB on the 2 GB machine for a native
+   baseline; the BIOS/VT-x unblock is only needed for local VMs.
+3. Eng: E3 — D-Bus hello-world for intelligenced/gate (Linux target).
 
 ## Change log
 
+- 2026-12-10 — Probe live ISO boots green in CI: run 5 reaches root autologin
+  at 2048 MB under QEMU TCG (`-cpu max`, multithreaded TCG, virtio-rng) in a
+  ~216 MiB hybrid ISO; zram swap (504 MiB) active, multi-user in ~53 s
+  emulated. Fixes along the way: lazy unmount in the build trap (a failing
+  EXIT trap had masked the real result), ISO upload on failure, x86-64-v2 CPU
+  for the smoke, and keeping `dev/proc/sys/run` as empty dirs in the squashfs
+  (excluding them panicked init). CI job and boot logs are published to the
+  `ci-iso-logs` / `ci-smoke-logs` branches for anonymous access. Baseline:
+  `docs/testing/reports/2026-12-10-probe-2048mb-ci.md`.
 - 2026-12-10 — Intelligence gets a real model transport: `OpenAiCompatProvider`
   (any OpenAI-compatible chat-completions endpoint, BYO key per O-1) behind the
   `Provider` trait. 64 KiB capped responses, HTTP errors mapped without leaking
