@@ -26,6 +26,7 @@ States: Not started · Under research · Designed · In development · Implement
 | Desktop shell prototype (web) | Implemented · visual-tested | Design validation + interaction spec for the QML port; scripted stub AI, simulated metrics. See `docs/demo-runbook.md` | Port to Qt6/QML after Phase 1 |
 | Intelligence core (Phase 3) | Tested (session + provider + D-Bus) | `intelligence/daemon` (eclipse-intelligenced): strict model wire protocol (1 turn object, ≤4 proposals, fenced or bare JSON), provider trait + scripted provider, OpenAI-compatible HTTP provider (BYO key, 64 KiB response cap, no key in errors) with offline stub tests. `intelligence/ipc` serves `org.eclipse.Intelligenced1.Turn` on the session bus (zbus 5), typed `org.eclipse.Intelligenced1.Error.{Provider,Protocol,Gate}`; proposals handed to eclipse-gate; no execution path by construction. Bus tested against a private dbus-daemon in CI | Local inference backend (llama.cpp) decision |
 | Execution gateway (Phase 3) | Tested (decision core + D-Bus) | `intelligence/gateway` (eclipse-gate): fail-closed parsing, derived L0–L3 incl. credential/boot-path escalation, deny-by-default egress allowlist, single-use expiring tickets, durable hash-chained audit (JSONL sink; tampered log refuses to open; verify binary `eclipse-audit-verify`). `intelligence/ipc` serves `org.eclipse.Gate1` (Submit/Approve/Execute, `ApprovalRequested` on L2/L3, typed errors); `Execute` fails closed with `Denied` until a privileged executor exists. Bus tested in CI against a private dbus-daemon; 49 workspace tests | Privileged executor + approval sheet in the QML shell |
+| Privileged executor (Phase 3) | Designed (orchestration tested) | `intelligence/executor` (eclipse-executor) per ADR-0006: `consume_plan → Backend::run → record_execution_for`; consumption precedes dispatch, failures recorded as `action.executed`/`failed:` and never retried; 4 tests with a recording backend. Real polkit-delegated backends (PackageKit/systemd/file broker) pending — `Execute` stays `Denied` | First real backend (files) + wire `Execute` |
 | Compatibility: Wine/Proton | Not started | Phase 5, secondary | — |
 | Compatibility: Waydroid | Not started | Phase 5, optional | — |
 | ECLIPSE Collective | Not started | extension points only; no implementation in v1 | — |
@@ -51,6 +52,12 @@ States: Not started · Under research · Designed · In development · Implement
    `Execute`; must consume tickets once and record execution in the audit.
 
 ## Change log
+
+- 2026-12-10 — `eclipse-executor` skeleton (ADR-0006): ticket consumption is
+  the first act, args come only from `consume_plan`, a failed backend is
+  audited as `failed:` and never retried, and an unknown ticket never reaches
+  the backend. 4 tests with a recording backend; clippy clean. `Execute`
+  remains `Denied` until a real backend exists.
 
 - 2026-12-10 — Gate retains canonical args beside each ticket
   (`Gate::consume_plan → ExecutionPlan`), so the future executor never

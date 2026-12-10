@@ -257,6 +257,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "eclipse-executor"
+version = "0.1.0"
+dependencies = [
+ "eclipse-gate",
+ "serde_json",
+]
+
+[[package]]
 name = "eclipse-gate"
 version = "0.1.0"
 dependencies = [

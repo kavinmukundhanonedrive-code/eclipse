@@ -337,4 +337,25 @@ impl Gate {
             .map_err(|e| GateError::Audit(e.to_string()))?;
         Ok(())
     }
+
+    /// Same record, addressed by the consumed ticket (the executor's view).
+    pub fn record_execution_for(
+        &mut self,
+        ticket: &Ticket,
+        now_ms: u64,
+        outcome: &str,
+    ) -> Result<(), GateError> {
+        self.audit
+            .append(
+                now_ms,
+                "action.executed",
+                &ticket.proposal_id,
+                ticket.action.as_str(),
+                ticket.risk.as_str(),
+                Decision::from(ticket.risk).as_str(),
+                outcome,
+            )
+            .map_err(|e| GateError::Audit(e.to_string()))?;
+        Ok(())
+    }
 }

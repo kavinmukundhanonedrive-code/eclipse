@@ -1,0 +1,9 @@
+[package]
+name = "eclipse-executor"
+version = "0.1.0"
+edition = "2021"
+description = "Privileged executor orchestration per ADR-0006: consume a ticket, dispatch to a backend, record the outcome"
+
+[dependencies]
+eclipse-gate = { path = "../gateway" }
+serde_json = "1"
