@@ -39,7 +39,7 @@ mkdir -p "$rootfs" "$iso_tree/live" "$iso_tree/boot/grub"
 mmdebstrap \
   --variant=minbase \
   --components=main \
-  --include=systemd,systemd-sysv,udev,linux-image-amd64,initramfs-tools,live-boot,systemd-zram-generator,iproute2,procps,less,nano,tzdata,ca-certificates \
+  --include=systemd,systemd-sysv,udev,linux-image-amd64,initramfs-tools,live-boot,systemd-zram-generator,iproute2,procps,less,nano,tzdata,ca-certificates,zstd \
   trixie "$rootfs" http://deb.debian.org/debian
 
 # Probe-only overlay: motd, zram at 25% zstd, tty1 + serial autologin.
@@ -56,13 +56,22 @@ chroot "$rootfs" /bin/sh -c '
   update-initramfs -u -k all
 '
 
+# The initramfs mounts proc/sys/dev/run onto the real root, so those
+# directories must exist in the squashfs. Unmount the build-time binds
+# first, then ship the mount points empty.
+for m in "$rootfs/dev" "$rootfs/proc" "$rootfs/sys"; do
+  umount -R "$m" 2>/dev/null || umount -lR "$m" 2>/dev/null || true
+done
+mkdir -p "$rootfs/dev" "$rootfs/proc" "$rootfs/sys" "$rootfs/run"
+find "$rootfs/run" -mindepth 1 -delete 2>/dev/null || true
+
 vmlinuz=$(ls "$rootfs"/boot/vmlinuz-* | head -n 1)
 initrd=$(ls "$rootfs"/boot/initrd.img-* | head -n 1)
 cp "$vmlinuz" "$iso_tree/live/vmlinuz"
 cp "$initrd" "$iso_tree/live/initrd.img"
 
 mksquashfs "$rootfs" "$iso_tree/live/filesystem.squashfs" \
-  -comp zstd -noappend -e boot proc sys dev run
+  -comp zstd -noappend -e boot
 
 cat > "$iso_tree/boot/grub/grub.cfg" <<'EOF'
 set default=0
