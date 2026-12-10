@@ -38,7 +38,7 @@ fn path_str(p: &Path) -> String {
 }
 
 #[cfg(unix)]
-fn gate_with_home(home: &PathBuf) -> Gate {
+fn gate_with_home(home: &Path) -> Gate {
     Gate::new(GateConfig {
         home_root: path_str(home),
         read_roots: vec![path_str(home)],
