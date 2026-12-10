@@ -1,0 +1,132 @@
++ dirname -- images/scripts/build-live-iso.sh
++ CDPATH= cd -- images/scripts/../..
++ pwd
++ repo=/home/runner/work/eclipse/eclipse
++ out=build/out
++ mkdir -p build/out
++ mktemp -d
++ work=/tmp/tmp.IfNMOgymFz
++ rootfs=/tmp/tmp.IfNMOgymFz/rootfs
++ iso_tree=/tmp/tmp.IfNMOgymFz/iso
++ trap cleanup EXIT INT TERM
++ mkdir -p /tmp/tmp.IfNMOgymFz/rootfs /tmp/tmp.IfNMOgymFz/iso/live /tmp/tmp.IfNMOgymFz/iso/boot/grub
++ mmdebstrap --variant=minbase --components=main --include=systemd,systemd-sysv,udev,linux-image-amd64,initramfs-tools,live-boot,systemd-zram-generator,iproute2,procps,less,nano,tzdata,ca-certificates,zstd trixie /tmp/tmp.IfNMOgymFz/rootfs http://deb.debian.org/debian
+I: automatically chosen mode: root
+I: chroot architecture amd64 is equal to the host's architecture
+I: finding correct signed-by value...
+I: automatically chosen format: directory
+W: Download is performed unsandboxed as root as file /tmp/tmp.IfNMOgymFz/rootfs/var/lib/apt/lists/partial couldn't be accessed by user _apt
+I: running apt-get update...
+I: downloading packages with apt...
+I: extracting archives...
+I: installing essential packages...
+I: installing remaining packages inside the chroot...
+I: cleaning package lists and apt cache...
+I: success in 38.4407 seconds
++ cp -a /home/runner/work/eclipse/eclipse/images/overlays/probe/. /tmp/tmp.IfNMOgymFz/rootfs/
++ install -m 0755 /home/runner/work/eclipse/eclipse/images/scripts/probe-setup.sh /tmp/tmp.IfNMOgymFz/rootfs/usr/local/sbin/eclipse-probe-setup.sh
++ mount --rbind /proc /tmp/tmp.IfNMOgymFz/rootfs/proc
++ mount --rbind /sys /tmp/tmp.IfNMOgymFz/rootfs/sys
++ mount --rbind /dev /tmp/tmp.IfNMOgymFz/rootfs/dev
++ chroot /tmp/tmp.IfNMOgymFz/rootfs /bin/sh -c 
+  set -eux
+  /usr/local/sbin/eclipse-probe-setup.sh
+  update-initramfs -u -k all
+
++ /usr/local/sbin/eclipse-probe-setup.sh
++ echo eclipse-probe
++ cat
++ systemctl enable getty@tty1.service
++ systemctl enable serial-getty@ttyS0.service
+Created symlink '/etc/systemd/system/getty.target.wants/serial-getty@ttyS0.service' → '/usr/lib/systemd/system/serial-getty@.service'.
++ systemctl disable systemd-timesyncd.service
++ update-initramfs -u -k all
+update-initramfs: Generating /boot/initrd.img-6.12.117+deb13-amd64
+live-boot: core filesystems dm-verity devices utils udev blockdev dns.
++ umount -R /tmp/tmp.IfNMOgymFz/rootfs/dev
++ umount -R /tmp/tmp.IfNMOgymFz/rootfs/proc
++ umount -R /tmp/tmp.IfNMOgymFz/rootfs/sys
++ umount -lR /tmp/tmp.IfNMOgymFz/rootfs/sys
++ mkdir -p /tmp/tmp.IfNMOgymFz/rootfs/dev /tmp/tmp.IfNMOgymFz/rootfs/proc /tmp/tmp.IfNMOgymFz/rootfs/sys /tmp/tmp.IfNMOgymFz/rootfs/run
++ find /tmp/tmp.IfNMOgymFz/rootfs/run -mindepth 1 -delete
++ ls /tmp/tmp.IfNMOgymFz/rootfs/boot/vmlinuz-6.12.117+deb13-amd64
++ head -n 1
++ vmlinuz=/tmp/tmp.IfNMOgymFz/rootfs/boot/vmlinuz-6.12.117+deb13-amd64
++ ls /tmp/tmp.IfNMOgymFz/rootfs/boot/initrd.img-6.12.117+deb13-amd64
++ head -n 1
++ initrd=/tmp/tmp.IfNMOgymFz/rootfs/boot/initrd.img-6.12.117+deb13-amd64
++ cp /tmp/tmp.IfNMOgymFz/rootfs/boot/vmlinuz-6.12.117+deb13-amd64 /tmp/tmp.IfNMOgymFz/iso/live/vmlinuz
++ cp /tmp/tmp.IfNMOgymFz/rootfs/boot/initrd.img-6.12.117+deb13-amd64 /tmp/tmp.IfNMOgymFz/iso/live/initrd.img
++ mksquashfs /tmp/tmp.IfNMOgymFz/rootfs /tmp/tmp.IfNMOgymFz/iso/live/filesystem.squashfs -comp zstd -noappend -e boot
+Unrecognised xattr prefix system.posix_acl_access
+Unrecognised xattr prefix system.posix_acl_default
+Parallel mksquashfs: Using 4 processors
+Creating 4.0 filesystem on /tmp/tmp.IfNMOgymFz/iso/live/filesystem.squashfs, block size 131072.
+
+[===========================================================-] 11955/11955 100%
+
+Exportable Squashfs 4.0 filesystem, zstd compressed, data block size 131072
+	compressed data, compressed metadata, compressed fragments,
+	compressed xattrs, compressed ids
+	duplicates are removed
+Filesystem size 157193.87 Kbytes (153.51 Mbytes)
+	55.90% of uncompressed filesystem size (281187.00 Kbytes)
+Inode table size 120634 bytes (117.81 Kbytes)
+	25.69% of uncompressed inode table size (469527 bytes)
+Directory table size 132551 bytes (129.44 Kbytes)
+	41.18% of uncompressed directory table size (321868 bytes)
+Number of duplicate files found 183
+Number of inodes 13839
+Number of files 10919
+Number of fragments 1174
+Number of symbolic links 1011
+Number of device nodes 8
+Number of fifo nodes 0
+Number of socket nodes 0
+Number of directories 1901
+Number of hard-links 5
+Number of ids (unique uids + gids) 7
+Number of uids 3
+	root (0)
+	runner (1001)
+	systemd-network (998)
+Number of gids 7
+	root (0)
+	shadow (42)
+	runner (1001)
+	systemd-network (998)
+	utmp (43)
+	systemd-journal (999)
+	mail (8)
++ cat
++ iso=build/out/eclipse-probe-amd64.iso
++ grub-mkrescue --output=build/out/eclipse-probe-amd64.iso /tmp/tmp.IfNMOgymFz/iso
+xorriso 1.5.6 : RockRidge filesystem manipulator, libburnia project.
+
+Drive current: -outdev 'stdio:build/out/eclipse-probe-amd64.iso'
+Media current: stdio file, overwriteable
+Media status : is blank
+Media summary: 0 sessions, 0 data blocks, 0 data, 84.2g free
+Added to ISO image: directory '/'='/tmp/grub.g1uEce'
+xorriso : UPDATE :     588 files added in 1 seconds
+Added to ISO image: directory '/'='/tmp/tmp.IfNMOgymFz/iso'
+xorriso : UPDATE :     595 files added in 1 seconds
+xorriso : NOTE : Copying to System Area: 512 bytes from file '/usr/lib/grub/i386-pc/boot_hybrid.img'
+xorriso : UPDATE :  54.07% done
+ISO image produced: 110218 sectors
+Written to medium : 110218 sectors at LBA 0
+Writing to 'stdio:build/out/eclipse-probe-amd64.iso' completed successfully.
+
++ test -s build/out/eclipse-probe-amd64.iso
++ sha256sum build/out/eclipse-probe-amd64.iso
++ ls -lh build/out/eclipse-probe-amd64.iso build/out/eclipse-probe-amd64.iso.sha256
+-rw-r--r-- 1 root root 216M Dec 10 09:36 build/out/eclipse-probe-amd64.iso
+-rw-r--r-- 1 root root  100 Dec 10 09:36 build/out/eclipse-probe-amd64.iso.sha256
++ cleanup
++ status=0
++ set +e
++ mountpoint -q /tmp/tmp.IfNMOgymFz/rootfs/dev
++ mountpoint -q /tmp/tmp.IfNMOgymFz/rootfs/proc
++ mountpoint -q /tmp/tmp.IfNMOgymFz/rootfs/sys
++ rm -rf /tmp/tmp.IfNMOgymFz
++ exit 0
