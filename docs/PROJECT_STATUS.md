@@ -52,6 +52,11 @@ States: Not started · Under research · Designed · In development · Implement
 
 ## Change log
 
+- 2026-12-10 — Gate retains canonical args beside each ticket
+  (`Gate::consume_plan → ExecutionPlan`), so the future executor never
+  re-parses model output; plain `consume` still works and drops the plan.
+  Expired/reused tickets clean up both maps. 19 gateway tests.
+
 - 2026-12-10 — ADR-0006 drafted: privileged execution via polkit-delegated
   backends from the session daemon (no root agent, no setuid). Gate retains
   canonical args beside the ticket (`consume → ExecutionPlan`); executor is a

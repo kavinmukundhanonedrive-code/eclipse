@@ -168,6 +168,25 @@ fn approval_ticket_flow_is_single_use() {
 }
 
 #[test]
+fn consume_plan_yields_the_canonical_args() {
+    let mut g = gate();
+    let s = g
+        .submit(&proposal("app.install", serde_json::json!({"source": "apt", "id": "htop"})), T0)
+        .unwrap();
+    let ticket = g.approve(s.approval_id.as_ref().unwrap(), T0 + 1000).unwrap();
+
+    let plan = g.consume_plan(&ticket.token, T0 + 2000).unwrap();
+    assert_eq!(plan.ticket, ticket);
+    assert_eq!(plan.args["source"], "apt");
+    assert_eq!(plan.args["id"], "htop");
+    assert_eq!(
+        g.consume_plan(&ticket.token, T0 + 3000),
+        Err(GateError::ReusedTicket)
+    );
+    assert!(g.audit().verify().is_ok());
+}
+
+#[test]
 fn unknown_or_forged_tickets_are_denied() {
     let mut g = gate();
     assert!(matches!(g.consume("deadbeef", T0), Err(GateError::UnknownApproval(_))));

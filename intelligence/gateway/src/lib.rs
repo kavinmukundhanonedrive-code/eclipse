@@ -102,6 +102,16 @@ struct Pending {
     risk: RiskClass,
     proposal_hash: String,
     expires_at_ms: u64,
+    /// Canonical validated args; retained so execution needs no second parse.
+    args: serde_json::Value,
+}
+
+/// What the executor receives from `consume_plan`: the ticket plus the
+/// canonical args that earned it. Args never travel in the ticket string.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExecutionPlan {
+    pub ticket: Ticket,
+    pub args: serde_json::Value,
 }
 
 pub struct Gate {
@@ -109,6 +119,7 @@ pub struct Gate {
     audit: AuditLog,
     pending: HashMap<String, Pending>,
     tickets: HashMap<String, Ticket>,
+    plans: HashMap<String, serde_json::Value>,
     consumed: HashSet<String>,
     approvals_issued: u64,
 }
@@ -125,6 +136,7 @@ impl Gate {
             audit,
             pending: HashMap::new(),
             tickets: HashMap::new(),
+            plans: HashMap::new(),
             consumed: HashSet::new(),
             approvals_issued: 0,
         }
@@ -183,6 +195,7 @@ impl Gate {
                     risk,
                     proposal_hash: proposal_hash.clone(),
                     expires_at_ms: exp,
+                    args: serde_json::Value::Object(proposal.args.into_iter().collect()),
                 },
             );
         }
@@ -243,12 +256,30 @@ impl Gate {
             proposal_hash: p.proposal_hash.clone(),
             expires_at_ms: p.expires_at_ms,
         };
-        self.tickets.insert(token, ticket.clone());
+        self.tickets.insert(token.clone(), ticket.clone());
+        self.plans.insert(token, p.args);
         Ok(ticket)
     }
 
     /// Marks a ticket as used. Each token is accepted at most once.
     pub fn consume(&mut self, token: &str, now_ms: u64) -> Result<Ticket, GateError> {
+        let t = self.take_ticket(token, now_ms)?;
+        self.plans.remove(token);
+        Ok(t)
+    }
+
+    /// Like `consume`, but also yields the canonical validated args so the
+    /// executor never re-parses model output.
+    pub fn consume_plan(&mut self, token: &str, now_ms: u64) -> Result<ExecutionPlan, GateError> {
+        let ticket = self.take_ticket(token, now_ms)?;
+        let args = self
+            .plans
+            .remove(token)
+            .ok_or_else(|| GateError::UnknownApproval(format!("no plan for ticket {token}")))?;
+        Ok(ExecutionPlan { ticket, args })
+    }
+
+    fn take_ticket(&mut self, token: &str, now_ms: u64) -> Result<Ticket, GateError> {
         let t = match self.tickets.get(token) {
             Some(t) => t.clone(),
             None if self.consumed.contains(token) => return Err(GateError::ReusedTicket),
@@ -267,6 +298,7 @@ impl Gate {
                 )
                 .map_err(|e| GateError::Audit(e.to_string()))?;
             self.tickets.remove(token);
+            self.plans.remove(token);
             return Err(GateError::Expired);
         }
         self.audit
