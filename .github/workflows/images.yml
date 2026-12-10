@@ -56,11 +56,12 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
       - name: Upload ISO
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: eclipse-probe-amd64-iso
           path: build/out/
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14
 
   boot-smoke:

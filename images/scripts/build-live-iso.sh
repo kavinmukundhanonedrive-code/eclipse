@@ -20,10 +20,15 @@ rootfs=$work/rootfs
 iso_tree=$work/iso
 
 cleanup() {
+  status=$?
+  set +e
   for m in "$rootfs/dev" "$rootfs/proc" "$rootfs/sys"; do
-    mountpoint -q "$m" && umount -R "$m" || true
+    if mountpoint -q "$m" 2>/dev/null; then
+      umount -R "$m" 2>/dev/null || umount -lR "$m" 2>/dev/null
+    fi
   done
-  rm -rf "$work"
+  rm -rf "$work" 2>/dev/null
+  exit $status
 }
 trap cleanup EXIT INT TERM
 
