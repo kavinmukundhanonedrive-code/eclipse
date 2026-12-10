@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -22,7 +22,26 @@ jobs:
       - uses: actions/checkout@v4
       - name: Ensure a session bus for ipc tests
         run: sudo apt-get install -y dbus
-      - name: Test workspace (gate, daemon, ipc)
-        run: cargo test --manifest-path intelligence/Cargo.toml --locked
+      - name: Test workspace (gate, daemon, ipc, executor)
+        run: |
+          set -o pipefail
+          cargo test --manifest-path intelligence/Cargo.toml --locked 2>&1 | tee test.log
       - name: Clippy
-        run: cargo clippy --manifest-path intelligence/Cargo.toml --all-targets -- -D warnings
+        run: |
+          set -o pipefail
+          cargo clippy --manifest-path intelligence/Cargo.toml --all-targets -- -D warnings 2>&1 | tee clippy.log
+      - name: Publish logs to public branch
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eux
+          dir=$(mktemp -d)
+          cd "$dir"
+          git init -q -b ci-logs
+          { test -f "$GITHUB_WORKSPACE/test.log" && cp "$GITHUB_WORKSPACE/test.log" . ; } || true
+          { test -f "$GITHUB_WORKSPACE/clippy.log" && cp "$GITHUB_WORKSPACE/clippy.log" . ; } || true
+          echo "sha=$GITHUB_SHA" > run.txt
+          git add .
+          git -c user.name=ci -c user.email=ci@eclipse.invalid commit -q -m "CI logs for $GITHUB_SHA" || true
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-logs
