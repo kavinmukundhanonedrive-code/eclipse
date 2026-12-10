@@ -1,6 +1,6 @@
 # ECLIPSE OS — Project Status
 
-Last updated: 2026-12-10 · Phase: **0 — Research & Architecture (complete, pending owner review)**
+Last updated: 2026-12-10 · Phase: **3 — Intelligence & execution (D-Bus surface green in CI)**
 
 States: Not started · Under research · Designed · In development · Implemented · Tested · Validated · Blocked
 
@@ -22,9 +22,10 @@ States: Not started · Under research · Designed · In development · Implement
 | Bootable amd64 image (Phase 1) | Tested (CI boot smoke) | Live ISO builds and boots to a root shell in CI (`images/scripts/build-live-iso.sh`; `images.yml` ISO job + QEMU TCG smoke at 2048 MB). Probe overlay: zram 25% zstd, tty+serial root autologin. Run 6 captures idle metrics over serial: **182 MiB used, 1788 available, zram 492 MiB idle, 54.9 s TCG boot**. Baseline: `docs/testing/reports/2026-12-10-probe-2048mb-ci.md`. debos recipe `probe-amd64.yaml` retained for the release disk image | Native F9 USB baseline (owner, optional) |
 | Legacy 32-bit edition (Phase 5) | Under research | bookworm i386 frozen-stack policy | Phase 5 planning |
 | Desktop shell MVP (Phase 2) | Not started | blocked by Phase 1 gate | — |
+| Approval UX contract | Designed | `docs/specifications/approval-ux.md`: signal-only discovery, gate-derived risk/action, no default focus, countdown expiry, ticket never persisted/logged, fail-closed failure matrix. Implement in the QML shell | QML approval sheet in the port |
 | Desktop shell prototype (web) | Implemented · visual-tested | Design validation + interaction spec for the QML port; scripted stub AI, simulated metrics. See `docs/demo-runbook.md` | Port to Qt6/QML after Phase 1 |
-| Intelligence core (Phase 3) | Tested (session + provider) | `intelligence/daemon` (eclipse-intelligenced): strict model wire protocol (1 turn object, ≤4 proposals, fenced or bare JSON), provider trait + scripted provider, OpenAI-compatible HTTP provider (BYO key, 64 KiB response cap, no key in errors) with offline stub tests; proposals handed to eclipse-gate; 14 tests green; no execution path by construction | D-Bus surface + approval UX contract |
-| Execution gateway (Phase 3) | Tested (decision core) | `intelligence/gateway` (eclipse-gate): fail-closed parsing, derived L0–L3 incl. credential/boot-path escalation, deny-by-default egress allowlist, single-use expiring tickets, durable hash-chained audit (JSONL sink; tampered log refuses to open; verify binary `eclipse-audit-verify`); 36 tests green. D-Bus surface + privileged executor pending | D-Bus surface for the gate (CI-tested) |
+| Intelligence core (Phase 3) | Tested (session + provider + D-Bus) | `intelligence/daemon` (eclipse-intelligenced): strict model wire protocol (1 turn object, ≤4 proposals, fenced or bare JSON), provider trait + scripted provider, OpenAI-compatible HTTP provider (BYO key, 64 KiB response cap, no key in errors) with offline stub tests. `intelligence/ipc` serves `org.eclipse.Intelligenced1.Turn` on the session bus (zbus 5), typed `org.eclipse.Intelligenced1.Error.{Provider,Protocol,Gate}`; proposals handed to eclipse-gate; no execution path by construction. Bus tested against a private dbus-daemon in CI | Local inference backend (llama.cpp) decision |
+| Execution gateway (Phase 3) | Tested (decision core + D-Bus) | `intelligence/gateway` (eclipse-gate): fail-closed parsing, derived L0–L3 incl. credential/boot-path escalation, deny-by-default egress allowlist, single-use expiring tickets, durable hash-chained audit (JSONL sink; tampered log refuses to open; verify binary `eclipse-audit-verify`). `intelligence/ipc` serves `org.eclipse.Gate1` (Submit/Approve/Execute, `ApprovalRequested` on L2/L3, typed errors); `Execute` fails closed with `Denied` until a privileged executor exists. Bus tested in CI against a private dbus-daemon; 49 workspace tests | Privileged executor + approval sheet in the QML shell |
 | Compatibility: Wine/Proton | Not started | Phase 5, secondary | — |
 | Compatibility: Waydroid | Not started | Phase 5, optional | — |
 | ECLIPSE Collective | Not started | extension points only; no implementation in v1 | — |
@@ -40,14 +41,25 @@ States: Not started · Under research · Designed · In development · Implement
 
 ## Immediate actions
 
-1. Eng: confirm the D-Bus surface green in CI (`eclipse-ipc` bus tests run
-   against a private dbus-daemon on Linux) and flip the gateway/daemon rows.
+1. Eng: approval sheet in the QML shell per `docs/specifications/approval-ux.md`
+   (signal-only discovery, no default focus, expiry countdown, fail-closed
+   failure matrix).
 2. Owner (optional): F9-boot the ISO from USB on the 2 GB machine for a native
    baseline; the BIOS/VT-x unblock is only needed for local VMs.
-3. Eng: approval UX contract — `ApprovalRequested` → QML approval sheet →
-   `Approve` (the only path that can ever mint a ticket).
+3. Eng: privileged executor design — the only component allowed to call
+   `Execute`; must consume tickets once and record execution in the audit.
 
 ## Change log
+
+- 2026-12-10 — Approval UX contract drafted (`docs/specifications/approval-ux.md`):
+  signal-only discovery of pending approvals, gate-derived action/risk on the
+  sheet, model intent quoted as unverified, no default focus, countdown
+  expiry, denial = non-approval (no bus call), ticket memory-only/never
+  logged, and a fail-closed failure matrix. L3 re-auth mechanism left open.
+- 2026-12-10 — D-Bus surface green in CI (`e7bc532`): `CI` job installs
+  `dbus` and runs the four bus tests against a private `dbus-daemon` (submit→
+  approve→signal round trip, typed `Denied` on Execute, Turn through the
+  gate, Version property). Workspace now 49 tests, clippy `-D warnings` clean.
 
 - 2026-12-10 — Idle metrics captured in the CI boot smoke (run 6, `b19c9b2`):
   182 MiB used of 1971 MiB, 1788 available, zram 492.8M zstd idle at priority
