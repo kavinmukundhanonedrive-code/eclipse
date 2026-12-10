@@ -33,8 +33,28 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             mmdebstrap debian-archive-keyring squashfs-tools xorriso mtools \
             grub-pc-bin grub-efi-amd64-bin
+      - name: Add Debian 13 archive key
+        # Ubuntu's debian-archive-keyring predates the 13/trixie key (2025-04).
+        run: |
+          keyring=/usr/share/keyrings/debian-archive-keyring.gpg
+          if ! gpg --no-default-keyring --keyring "$keyring" --list-keys 225629DF75B188BD >/dev/null 2>&1; then
+            curl -fsSL https://ftp-master.debian.org/keys/archive-key-13.asc \
+              | gpg --dearmor \
+              | sudo tee -a "$keyring" >/dev/null
+          fi
+          gpg --no-default-keyring --keyring "$keyring" --list-keys 225629DF75B188BD
       - name: Build live ISO
-        run: sudo sh images/scripts/build-live-iso.sh build/out
+        run: |
+          set -o pipefail
+          sudo sh images/scripts/build-live-iso.sh build/out 2>&1 | tee build.log
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: probe-build-log
+          path: build.log
+          if-no-files-found: warn
+          retention-days: 14
       - name: Upload ISO
         uses: actions/upload-artifact@v4
         with:
