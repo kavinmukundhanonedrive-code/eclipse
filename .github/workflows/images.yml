@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: images-${{ github.workflow }}-${{ github.ref }}
@@ -63,6 +63,20 @@ jobs:
           path: build/out/
           if-no-files-found: warn
           retention-days: 14
+      - name: Publish build log to public branch
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p logs
+          if [ -f build.log ]; then cp build.log logs/build.log; else echo "build.log missing" > logs/build.log; fi
+          cd logs
+          git init -q -b ci-iso-logs
+          git config user.name eclipse-ci
+          git config user.email ci@eclipse.invalid
+          git add -A
+          git commit -q -m "build log run ${{ github.run_id }}"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-iso-logs
 
   boot-smoke:
     name: Boot smoke (QEMU TCG, 2048 MB)
@@ -83,10 +97,18 @@ jobs:
         run: |
           set -eux
           iso=$(ls out/*.iso)
-          timeout --signal=KILL 600 \
-            qemu-system-x86_64 -m 2048 -smp 2 -nographic -no-reboot -cdrom "$iso" \
-            > serial.log 2>&1 || true
-          tail -n 60 serial.log
+          qemu-system-x86_64 -accel tcg,thread=multi -cpu max -smp 2 -m 2048 \
+            -nographic -no-reboot -device virtio-rng-pci -cdrom "$iso" \
+            > serial.log 2>&1 &
+          qpid=$!
+          for _ in $(seq 1 180); do
+            if grep -q "ECLIPSE probe image" serial.log; then break; fi
+            sleep 5
+          done
+          kill "$qpid" 2>/dev/null || true
+          wait "$qpid" 2>/dev/null || true
+          tail -n 120 serial.log
+          grep -E "Linux version|systemd\[1\]|live-boot|Fatal" serial.log | tail -n 20 || true
           grep -q "ECLIPSE probe image" serial.log
       - name: Upload serial log
         if: always()
@@ -96,3 +118,17 @@ jobs:
           path: serial.log
           if-no-files-found: warn
           retention-days: 14
+      - name: Publish serial log to public branch
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p logs
+          if [ -f serial.log ]; then cp serial.log logs/serial.log; else echo "serial.log missing" > logs/serial.log; fi
+          cd logs
+          git init -q -b ci-smoke-logs
+          git config user.name eclipse-ci
+          git config user.email ci@eclipse.invalid
+          git add -A
+          git commit -q -m "serial log run ${{ github.run_id }}"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-smoke-logs
