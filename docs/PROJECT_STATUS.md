@@ -1,6 +1,6 @@
 # ECLIPSE OS — Project Status
 
-Last updated: 2026-12-09 · Phase: **0 — Research & Architecture (complete, pending owner review)**
+Last updated: 2026-12-10 · Phase: **0 — Research & Architecture (complete, pending owner review)**
 
 States: Not started · Under research · Designed · In development · Implemented · Tested · Validated · Blocked
 
@@ -17,13 +17,13 @@ States: Not started · Under research · Designed · In development · Implement
 | Storage/update decision | Designed | ADR-0005 | Implement in Phase 1 |
 | Threat model | Designed | v0.1 | Expand at Phase 3 gate |
 | Test strategy | Designed | `docs/testing/test-strategy.md` | VM matrix setup |
-| Dev environment readiness | **Blocked** | VT-x firmware off; no WSL/VM tooling. Storage resolved: D: has 163 GB free → artifacts on `D:\ECLIPSE` | User setup (see dev-environment.md) |
-| Host readiness checker | Implemented | `scripts/check-host.sh` | Run after setup |
-| Bootable amd64 image (Phase 1) | Designed | debos recipe `images/probe-amd64.yaml`: trixie minbase, btrfs root, GRUB BIOS, zram 25%, serial console; probe overlay auto-login. Build needs Linux + KVM (WSL blocked) | Build + boot at 2048 MB, record baseline |
+| Dev environment readiness | **Blocked (local VMs only)** | VT-x firmware off; no WSL/VM tooling. CI track added: image builds and 2048 MB boot tests on stock GitHub runners, no KVM. Storage resolved: D: has 163 GB free → artifacts on `D:\ECLIPSE` | Optional BIOS unblock for local VMs |
+| Host readiness checker | Implemented | `scripts/check-host.sh` | Run after optional local setup |
+| Bootable amd64 image (Phase 1) | In development (CI track) | `images/scripts/build-live-iso.sh`: trixie minbase → live-boot initramfs → zstd squashfs → BIOS/UEFI hybrid live ISO; probe overlay (zram 25% zstd, tty+serial root autologin). `images.yml` builds it and boot-smoke-tests under QEMU TCG at 2048 MB. debos recipe `probe-amd64.yaml` retained for the release disk image | First green CI run + baseline capture |
 | Legacy 32-bit edition (Phase 5) | Under research | bookworm i386 frozen-stack policy | Phase 5 planning |
 | Desktop shell MVP (Phase 2) | Not started | blocked by Phase 1 gate | — |
 | Desktop shell prototype (web) | Implemented · visual-tested | Design validation + interaction spec for the QML port; scripted stub AI, simulated metrics. See `docs/demo-runbook.md` | Port to Qt6/QML after Phase 1 |
-| Intelligence core (Phase 3) | Tested (session skeleton) | `intelligence/daemon` (eclipse-intelligenced): strict model wire protocol (1 turn object, ≤4 proposals, fenced or bare JSON), provider trait + scripted provider, proposals handed to eclipse-gate; 9 tests green; no execution path by construction | Real cloud provider behind `Provider` (O-1) + D-Bus |
+| Intelligence core (Phase 3) | Tested (session + provider) | `intelligence/daemon` (eclipse-intelligenced): strict model wire protocol (1 turn object, ≤4 proposals, fenced or bare JSON), provider trait + scripted provider, OpenAI-compatible HTTP provider (BYO key, 64 KiB response cap, no key in errors) with offline stub tests; proposals handed to eclipse-gate; 14 tests green; no execution path by construction | D-Bus surface + approval UX contract |
 | Execution gateway (Phase 3) | Tested (decision core) | `intelligence/gateway` (eclipse-gate): fail-closed parsing, derived L0–L3 incl. credential/boot-path escalation, deny-by-default egress allowlist, single-use expiring tickets, durable hash-chained audit (JSONL sink; tampered log refuses to open; verify binary `eclipse-audit-verify`); 36 tests green. D-Bus surface + privileged executor pending | Wire D-Bus under WSL when hardware unblocked |
 | Compatibility: Wine/Proton | Not started | Phase 5, secondary | — |
 | Compatibility: Waydroid | Not started | Phase 5, optional | — |
@@ -40,15 +40,27 @@ States: Not started · Under research · Designed · In development · Implement
 
 ## Immediate actions
 
-1. Owner: run `docs/development-environment.md` steps 1–5 (VT-x, disk, WSL2, VM tooling).
-2. Eng: `scripts/check-host.sh` until all PASS.
-3. Eng: E2 — build `images/probe-amd64.yaml` (debos) and boot it in VirtualBox at
-   2048 MB; record boot time / idle RAM in `docs/testing/reports/`.
-4. Eng: E3 — Rust gateway decision core done (`intelligence/gateway`, 18 tests); next:
-   D-Bus hello-world for intelligenced/gate once WSL is usable.
+1. Eng: create the GitHub repo and run `CI` + `Probe image` to green
+   (workflows in `.github/workflows/`).
+2. Eng: save the ISO artifact and serial log from the first green run under
+   `docs/testing/reports/` with the 2048 MB baseline numbers.
+3. Owner (optional now): F9-boot the ISO from USB on the 2 GB machine for a
+   native baseline; the BIOS/VT-x unblock is only needed for local VMs.
+4. Eng: E3 — D-Bus hello-world for intelligenced/gate (Linux target).
 
 ## Change log
 
+- 2026-12-10 — Intelligence gets a real model transport: `OpenAiCompatProvider`
+  (any OpenAI-compatible chat-completions endpoint, BYO key per O-1) behind the
+  `Provider` trait. 64 KiB capped responses, HTTP errors mapped without leaking
+  the key, `{}`/empty content rejected. 5 tests run against an in-process stub
+  server — no network needed. Workspace: 50/50 tests, clippy `-D warnings` clean.
+- 2026-12-10 — CI build track: the probe is now built as a live ISO without
+  KVM (`images/scripts/build-live-iso.sh`: mmdebstrap trixie → live-boot
+  initramfs → zstd squashfs → grub-mkrescue hybrid ISO) and boot-smoke-tested
+  in QEMU TCG at 2048 MB. Workflows: `ci.yml` (Rust tests + clippy) and
+  `images.yml` (ISO build + boot smoke, artifacts). Removes WSL/VT-x from
+  image bring-up; the debos recipe stays for release disk images.
 - 2026-12-09 — D-Bus interfaces specified (session bus, per-user):
   `org.eclipse.Gate1` (Submit/Approve/Execute, ApprovalRequested signal,
   JSON payloads, typed error names, tickets never reach the model) and

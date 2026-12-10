@@ -1,0 +1,77 @@
+name: Probe image
+
+# Builds the E2 probe as a live ISO on a stock runner: no KVM, no loop
+# devices, no BIOS access. The debos disk-image recipe stays for release
+# builds; this track exists so the image can be built and boot-tested
+# without virtualization.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "images/**"
+      - ".github/workflows/images.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  iso:
+    name: Build live ISO
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install host build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            mmdebstrap debian-archive-keyring squashfs-tools xorriso mtools \
+            grub-pc-bin grub-efi-amd64-bin
+      - name: Build live ISO
+        run: sudo sh images/scripts/build-live-iso.sh build/out
+      - name: Upload ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: eclipse-probe-amd64-iso
+          path: build/out/
+          if-no-files-found: error
+          retention-days: 14
+
+  boot-smoke:
+    name: Boot smoke (QEMU TCG, 2048 MB)
+    needs: iso
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Download ISO
+        uses: actions/download-artifact@v4
+        with:
+          name: eclipse-probe-amd64-iso
+          path: out
+      - name: Install QEMU
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86
+      - name: Boot without KVM and wait for the probe motd
+        run: |
+          set -eux
+          iso=$(ls out/*.iso)
+          timeout --signal=KILL 600 \
+            qemu-system-x86_64 -m 2048 -smp 2 -nographic -no-reboot -cdrom "$iso" \
+            > serial.log 2>&1 || true
+          tail -n 60 serial.log
+          grep -q "ECLIPSE probe image" serial.log
+      - name: Upload serial log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: probe-serial-log
+          path: serial.log
+          if-no-files-found: warn
+          retention-days: 14
