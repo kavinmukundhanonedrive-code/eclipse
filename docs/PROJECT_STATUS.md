@@ -38,6 +38,7 @@ States: Not started · Under research · Designed · In development · Implement
 | O-2 | Project license | GPL-3.0-or-later OS / Apache-2.0 SDK | Public distribution |
 | O-3 | 32-bit edition scope | Frozen bookworm i386, EOL ~2028 | Phase 5 scope |
 | O-4 | 2 GB test hardware | Real 2 GB machine or VM proxy | "Validated" claims |
+| O-5 | Executor privilege model | Polkit-delegated backends from the session daemon, no root agent (ADR-0006) | Execute wiring |
 
 ## Immediate actions
 
@@ -50,6 +51,13 @@ States: Not started · Under research · Designed · In development · Implement
    `Execute`; must consume tickets once and record execution in the audit.
 
 ## Change log
+
+- 2026-12-10 — ADR-0006 drafted: privileged execution via polkit-delegated
+  backends from the session daemon (no root agent, no setuid). Gate retains
+  canonical args beside the ticket (`consume → ExecutionPlan`); executor is a
+  library with a total dispatch table over the ten actions; any action with
+  no installed backend fails closed. `Execute` stays `Denied` until the first
+  real backend (file broker) is natively tested. Owner decision O-5.
 
 - 2026-12-10 — Approval UX contract drafted (`docs/specifications/approval-ux.md`):
   signal-only discovery of pending approvals, gate-derived action/risk on the
