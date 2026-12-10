@@ -97,17 +97,32 @@ jobs:
         run: |
           set -eux
           iso=$(ls out/*.iso)
+          mkfifo console.in
           qemu-system-x86_64 -accel tcg,thread=multi -cpu max -smp 2 -m 2048 \
             -nographic -no-reboot -device virtio-rng-pci -cdrom "$iso" \
-            > serial.log 2>&1 &
+            < console.in > serial.log 2>&1 &
           qpid=$!
+          exec 3<> console.in
           for _ in $(seq 1 180); do
             if grep -q "ECLIPSE probe image" serial.log; then break; fi
             sleep 5
           done
+          sleep 5
+          printf '%s\n' \
+            'systemd-analyze' \
+            'systemd-analyze blame | head -n 15' \
+            'free -m' \
+            'zramctl' \
+            'grep -E "MemTotal|MemAvailable|SwapTotal" /proc/meminfo' \
+            'poweroff' >&3
+          for _ in $(seq 1 60); do
+            if ! kill -0 "$qpid" 2>/dev/null; then break; fi
+            sleep 5
+          done
+          exec 3>&-
           kill "$qpid" 2>/dev/null || true
           wait "$qpid" 2>/dev/null || true
-          tail -n 120 serial.log
+          tail -n 150 serial.log
           grep -E "Linux version|systemd\[1\]|live-boot|Fatal" serial.log | tail -n 20 || true
           grep -q "ECLIPSE probe image" serial.log
       - name: Upload serial log
