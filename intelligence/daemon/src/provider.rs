@@ -1,7 +1,11 @@
-//! Provider abstraction. v1 ships a scripted provider for tests; the cloud
-//! client (BYO key, provider-agnostic per O-1) plugs in behind the same trait.
+//! Provider abstraction. v1 ships a scripted provider for tests and an
+//! OpenAI-compatible HTTP provider (BYO key, provider-agnostic per O-1).
 
 use std::collections::VecDeque;
+
+mod openai;
+
+pub use openai::{OpenAiCompatConfig, OpenAiCompatProvider};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProviderError(pub String);
