@@ -264,6 +264,8 @@ dependencies = [
  "eclipse-gate",
  "serde_json",
  "sha2",
+ "tokio",
+ "zbus",
 ]
 
 [[package]]

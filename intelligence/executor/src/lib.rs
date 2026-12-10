@@ -9,8 +9,10 @@ use eclipse_gate::{ExecutionPlan, Gate, GateError, Ticket};
 use serde_json::Value;
 
 pub mod files;
+pub mod pkg;
 
 pub use files::FileBackend;
+pub use pkg::PkgBackend;
 
 #[derive(Debug)]
 pub struct BackendError(pub String);

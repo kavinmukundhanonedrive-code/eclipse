@@ -26,7 +26,7 @@ States: Not started · Under research · Designed · In development · Implement
 | Desktop shell prototype (web) | Implemented · visual-tested | Design validation + interaction spec for the QML port; scripted stub AI, simulated metrics. See `docs/demo-runbook.md` | Port to Qt6/QML after Phase 1 |
 | Intelligence core (Phase 3) | Tested (session + provider + D-Bus) | `intelligence/daemon` (eclipse-intelligenced): strict model wire protocol (1 turn object, ≤4 proposals, fenced or bare JSON), provider trait + scripted provider, OpenAI-compatible HTTP provider (BYO key, 64 KiB response cap, no key in errors) with offline stub tests. `intelligence/ipc` serves `org.eclipse.Intelligenced1.Turn` on the session bus (zbus 5), typed `org.eclipse.Intelligenced1.Error.{Provider,Protocol,Gate}`; proposals handed to eclipse-gate; no execution path by construction. Bus tested against a private dbus-daemon in CI | Local inference backend (llama.cpp) decision |
 | Execution gateway (Phase 3) | Tested (decision core + D-Bus) | `intelligence/gateway` (eclipse-gate): fail-closed parsing, derived L0–L3 incl. credential/boot-path escalation, deny-by-default egress allowlist, single-use expiring tickets, durable hash-chained audit (JSONL sink; tampered log refuses to open; verify binary `eclipse-audit-verify`). `intelligence/ipc` serves `org.eclipse.Gate1` (Submit/Approve/Execute, typed errors); approvals require a registered broker (directed signal + caller identity check); `Execute` fails closed with `Denied` until the approval sheet owns consent. Bus tested in CI against a private dbus-daemon; 69 workspace tests | Privileged executor wiring after the approval sheet |
-| Privileged executor (Phase 3) | Tested (file broker) | `intelligence/executor` (eclipse-executor) per ADR-0006: `consume_plan → Backend::run → record_execution_for`; consumption precedes dispatch, failures recorded and never retried. `FileBackend`: atomic writes (temp+rename, sha256 digest), permanent file deletes, moves — user root only, symlinks refused anywhere in the path, directory deletes refused, trash mode refused until implemented; 13 tests (L2 delete end-to-end, L3 outside-root refusal, symlink escape). `Execute` stays `Denied` until the approval sheet owns Approve (consent is enforced at the bus now; the UI is the remaining prerequisite) | Approval sheet, then wire Execute |
+| Privileged executor (Phase 3) | Tested (file + package backends) | `intelligence/executor` (eclipse-executor) per ADR-0006: `consume_plan → Backend::run → record_execution_for`; consumption precedes dispatch, failures recorded and never retried. `FileBackend`: atomic writes (temp+rename, sha256 digest), permanent file deletes, moves — user root only, symlinks refused anywhere in the path, directory deletes refused, trash mode refused until implemented; 13 tests (L2 delete end-to-end, L3 outside-root refusal, symlink escape). `PkgBackend`: apt install/remove via PackageKit (CreateTransaction → Resolve → Install/RemovePackages, waits for `Finished`; polkit prompt comes from PackageKit itself), Flatpak refused until implemented; tested against a mock PackageKit service on a private dbus-daemon, incl. L2 approve→ticket→mock-install end-to-end. `Execute` stays `Denied` until the approval sheet owns Approve | Approval sheet, then wire Execute |
 | Compatibility: Wine/Proton | Not started | Phase 5, secondary | — |
 | Compatibility: Waydroid | Not started | Phase 5, optional | — |
 | ECLIPSE Collective | Not started | extension points only; no implementation in v1 | — |
@@ -65,6 +65,15 @@ States: Not started · Under research · Designed · In development · Implement
 
 ## Change log
 
+- 2026-12-10 — PackageKit backend (`PkgBackend`, ADR-0006): apt install and
+  remove via `CreateTransaction → Resolve → InstallPackages/RemovePackages`,
+  waiting for `Finished`; non-success exit codes are backend errors; Flatpak
+  is refused until implemented. Polkit authorisation is PackageKit's own, so
+  re-auth happens in the desktop's agent later. Tested against a mock
+  PackageKit service on a private dbus-daemon (resolve/install/remove,
+  not-found, failed transaction, flatpak refusal, L2 end-to-end); the
+  blocking calls are to run on a dedicated thread once `Execute` is wired.
+  7 new tests (76 workspace total).
 - 2026-12-10 — CI logs are public: every run force-pushes `test.log`,
   `clippy.log` and `run.txt` to the `ci-logs` branch (anonymous diagnosis;
   job logs stay auth-gated). Fixed the Linux-only `ptr_arg` clippy failure

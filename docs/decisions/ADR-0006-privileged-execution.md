@@ -79,6 +79,11 @@ existing polkit-mediated APIs, never held.
 - Positive: no new privileged daemon; polkit policy is inspectable and
   testable with `pkcheck`; the privilege each action needs is exactly the
   privilege its backend call requests.
+- Positive (2026-12-10): apt install/remove now has a real backend
+  (`PkgBackend`, blocking PackageKit client tested against a mock service).
+  It is blocking by design — when `Execute` is wired, the bus must run the
+  executor on a dedicated thread and add a watchdog, since a silent
+  PackageKit transaction would otherwise hang the caller.
 - Negative: execution depends on freedesktop stacks (PackageKit, polkit)
   being present; distroless/minimal images must ship them or those actions
   are simply unavailable (fail-closed, acceptable).
