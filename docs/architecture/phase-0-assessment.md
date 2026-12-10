@@ -245,10 +245,15 @@ Target amd64 *Standard* profile unless stated; "Legacy" = 2 GB profile.
 | Cloud latency (typical) | 0.8–3 s first token | network-dependent |
 | Local tiny-model first token | 0.3–1.5 s | CPU, 4 threads |
 | Background service budget | ≤ 120 MB RSS total | enforced by design review |
+| **OS reserve on the 2 GB machine** | **≤ 1024 MB total** (owner, 2026-12-10) | hard acceptance rule: shell, services, daemons, zram working set, page cache pressure — all inside 1 GB; the remaining ~1 GB belongs to the user's apps. Measured probe base: 182 MiB idle |
 
-**2 GB strategy:** Legacy profile disables compositor effects, uses single-workspace
-default, cloud-first AI, local models unloaded after 5 min idle, zram 512 MB, browser is
-the realistic ceiling. This is stated honestly in the hardware matrix.
+**2 GB strategy:** the acceptance rule is a hard split — the whole OS runs inside
+**1 GB**, and the other ~1 GB is the user's (apps, browser tabs). Idle should sit far
+below the reserve (probe base: 182 MiB). Legacy profile disables compositor effects,
+uses single-workspace default, cloud-first AI, local models unloaded after 5 min idle,
+zram 512 MB, browser is the realistic ceiling. This is stated honestly in the hardware
+matrix. zram's compressed data lives in RAM, so its working set counts against the
+1 GB reserve.
 
 ---
 

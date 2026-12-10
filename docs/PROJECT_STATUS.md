@@ -31,6 +31,17 @@ States: Not started · Under research · Designed · In development · Implement
 | Compatibility: Waydroid | Not started | Phase 5, optional | — |
 | ECLIPSE Collective | Not started | extension points only; no implementation in v1 | — |
 
+## Memory budget (acceptance, binding)
+
+- **The whole OS must run inside 1 GB** on the 2 GB machine — shell, session
+  services, intelligence daemon, zram working set, all of it. The other
+  ~1 GB is the user's.
+- Measured so far: probe base OS at idle = **182 MiB** (CI run 6). The shell
+  and session stack still have ~840 MiB of headroom to fit in.
+- Every Phase 2/3 acceptance bench reports `free -m` at idle and under a
+  representative session; a regression above the 1 GB reserve blocks the
+  milestone.
+
 ## Open decisions
 
 | ID | Decision | Recommendation | Blocking? |
