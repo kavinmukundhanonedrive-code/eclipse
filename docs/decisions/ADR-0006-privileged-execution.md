@@ -61,10 +61,14 @@ existing polkit-mediated APIs, never held.
    remains required regardless of polkit's cached authorisation.
 7. **No retries on tickets.** A failed backend is reported; retrying is a new
    proposal → new approval → new ticket.
-8. **Execute wiring is gated on real backends.** `org.eclipse.Gate1.Execute`
-   stays `Denied` until at least the file-broker backend is implemented and
-   tested natively; the recording backend is test scaffolding, not a product
-   backend, and must never be installable in a release build.
+8. **Execute wiring is gated on consent enforcement, not just backends.**
+   The first real backend (file broker) is implemented and CI-tested, but
+   `org.eclipse.Gate1.Execute` stays `Denied` until the approval sheet owns
+   `Approve`: today any session client that knows an `approval_id` could call
+   `Approve`, so enabling execution now would let a process self-approve.
+   The consent UI (per the approval-UX contract) is the prerequisite for
+   wiring `Execute` to the executor; the recording backend is test
+   scaffolding, never a product backend.
 
 ## Consequences
 

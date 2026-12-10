@@ -26,7 +26,7 @@ States: Not started · Under research · Designed · In development · Implement
 | Desktop shell prototype (web) | Implemented · visual-tested | Design validation + interaction spec for the QML port; scripted stub AI, simulated metrics. See `docs/demo-runbook.md` | Port to Qt6/QML after Phase 1 |
 | Intelligence core (Phase 3) | Tested (session + provider + D-Bus) | `intelligence/daemon` (eclipse-intelligenced): strict model wire protocol (1 turn object, ≤4 proposals, fenced or bare JSON), provider trait + scripted provider, OpenAI-compatible HTTP provider (BYO key, 64 KiB response cap, no key in errors) with offline stub tests. `intelligence/ipc` serves `org.eclipse.Intelligenced1.Turn` on the session bus (zbus 5), typed `org.eclipse.Intelligenced1.Error.{Provider,Protocol,Gate}`; proposals handed to eclipse-gate; no execution path by construction. Bus tested against a private dbus-daemon in CI | Local inference backend (llama.cpp) decision |
 | Execution gateway (Phase 3) | Tested (decision core + D-Bus) | `intelligence/gateway` (eclipse-gate): fail-closed parsing, derived L0–L3 incl. credential/boot-path escalation, deny-by-default egress allowlist, single-use expiring tickets, durable hash-chained audit (JSONL sink; tampered log refuses to open; verify binary `eclipse-audit-verify`). `intelligence/ipc` serves `org.eclipse.Gate1` (Submit/Approve/Execute, `ApprovalRequested` on L2/L3, typed errors); `Execute` fails closed with `Denied` until a privileged executor exists. Bus tested in CI against a private dbus-daemon; 49 workspace tests | Privileged executor + approval sheet in the QML shell |
-| Privileged executor (Phase 3) | Designed (orchestration tested) | `intelligence/executor` (eclipse-executor) per ADR-0006: `consume_plan → Backend::run → record_execution_for`; consumption precedes dispatch, failures recorded as `action.executed`/`failed:` and never retried; 4 tests with a recording backend. Real polkit-delegated backends (PackageKit/systemd/file broker) pending — `Execute` stays `Denied` | First real backend (files) + wire `Execute` |
+| Privileged executor (Phase 3) | Tested (file broker) | `intelligence/executor` (eclipse-executor) per ADR-0006: `consume_plan → Backend::run → record_execution_for`; consumption precedes dispatch, failures recorded and never retried. `FileBackend`: atomic writes (temp+rename, sha256 digest), permanent file deletes, moves — user root only, symlinks refused anywhere in the path, directory deletes refused, trash mode refused until implemented; 13 tests (L2 delete end-to-end, L3 outside-root refusal, symlink escape). `Execute` stays `Denied` until the approval sheet owns Approve (self-approval gap) | Approval sheet, then wire Execute |
 | Compatibility: Wine/Proton | Not started | Phase 5, secondary | — |
 | Compatibility: Waydroid | Not started | Phase 5, optional | — |
 | ECLIPSE Collective | Not started | extension points only; no implementation in v1 | — |
@@ -59,10 +59,22 @@ States: Not started · Under research · Designed · In development · Implement
    failure matrix).
 2. Owner (optional): F9-boot the ISO from USB on the 2 GB machine for a native
    baseline; the BIOS/VT-x unblock is only needed for local VMs.
-3. Eng: privileged executor design — the only component allowed to call
-   `Execute`; must consume tickets once and record execution in the audit.
+3. Eng: after the approval sheet lands, wire `Gate1.Execute` to
+   `eclipse-executor` (file broker first), then build the PackageKit and
+   systemd backends.
 
 ## Change log
+
+- 2026-12-10 — File broker backend (ADR-0006): atomic writes (temp + rename,
+  sha256 outcome digest), permanent single-file deletes, moves. Refusals:
+  anything outside the user root (all L3 paths), symlinks in any path
+  component, directory deletes, trash mode (not implemented), bad base64.
+  End-to-end: L2 delete ticket executes once with `ticket.consumed` +
+  `action.executed` in the chain; an L3 ticket for an outside-root file is
+  refused by the backend. Decision recorded: `Execute` wiring waits for the
+  approval sheet (today any session client could call `Approve` — the
+  consent UI is the prerequisite). Executor 13 tests; workspace 62, clippy
+  clean.
 
 - 2026-12-10 — `eclipse-executor` skeleton (ADR-0006): ticket consumption is
   the first act, args come only from `consume_plan`, a failed backend is

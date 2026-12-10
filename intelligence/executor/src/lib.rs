@@ -8,6 +8,10 @@ use eclipse_gate::proposal::Action;
 use eclipse_gate::{ExecutionPlan, Gate, GateError, Ticket};
 use serde_json::Value;
 
+pub mod files;
+
+pub use files::FileBackend;
+
 #[derive(Debug)]
 pub struct BackendError(pub String);
 

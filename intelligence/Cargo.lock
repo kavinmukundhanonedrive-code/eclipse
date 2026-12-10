@@ -260,8 +260,10 @@ dependencies = [
 name = "eclipse-executor"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "eclipse-gate",
  "serde_json",
+ "sha2",
 ]
 
 [[package]]
